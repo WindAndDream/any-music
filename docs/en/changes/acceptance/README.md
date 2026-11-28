@@ -13,21 +13,11 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 
 | Scope                                                       | Next check                                                            |
 | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| [Release 0.2.0](release-0-2-0.md)                           | Candidate build matrix and maintainer and tester acceptance           |
-| [Release 0.2.1](release-0-2-1.md)                           | Hotfix candidate CI, independent review and runtime acceptance        |
-| [Android release build](android-release-compilation.md)     | Required Android CI and refreshed release candidate                   |
-| [Playback failure feedback](playback-failure-feedback.md)   | Check the top notice and persisted skip setting in installed builds   |
-| [Operator list jump](operator-list-jump.md)                 | Check installed Userscript and remaining collection views             |
-| [Studio interface retirement](retire-studio-ui.md)          | Classic startup with a stored Studio preference on installed builds   |
 | [Userscript themes](theme-userscript.md)                    | Current installed production bundle and physical input                |
 | [Windows themes](theme-windows.md)                          | Physical input and real system dialogs                                |
 | [Android themes](theme-android.md)                          | Broader devices, configurations and longer sessions                   |
 | [Library virtual lists](virtual-library-lists.md)           | Individual consumer check before staging or production activation     |
 | [Catalog virtual lists](virtual-catalog-lists.md)           | Real paging, input and Windows host/child handoff                     |
-| [Discover grid focus](catalog-grid-focus.md)                | Verify list, Track Actions and return in the Windows build            |
-| [Catalog platform hover](catalog-platform-hover.md)         | Mobile platform highlight and details button                          |
-| [Discover favorite button](catalog-favorite-label.md)       | Button text in the Discover track header                              |
-| [Song actions dialog](song-actions-dialog.md)               | Two-row summary and name preview in Discover and Downloads            |
 | [Desktop plugins](desktop-plugin-delivery.md)               | Renew exact target admission and verify actual installer registration |
 | [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                 |
 | [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks  |
@@ -37,3 +27,10 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 
 - [Documentation structure](documentation-structure.md) · Bilingual navigation, workflow and evidence verification.
 - [Product README](product-readme.md) · Bilingual product pages, installation links and source setup migration.
+- [Release 0.2.1](release-0-2-1.md) · Candidate, Windows hotfix acceptance, publication and back-merge.
+- [Android release compilation](android-release-compilation.md) · Required native CI and both Android ABIs package successfully.
+- [Windows Discover grid focus](catalog-grid-focus.md) · Bilibili results, Track Actions and return to Discover.
+- [Windows Listen Later operator toggle](operator-list-jump.md) · Scroll position stays stable in development and production builds.
+- [Studio interface retirement](retire-studio-ui.md) · Removal and stored preference fallback.
+- [Discover favorite button](catalog-favorite-label.md) · Short label and batch action.
+- [Catalog platform hover](catalog-platform-hover.md) · Narrow-layout highlight and button sizing.

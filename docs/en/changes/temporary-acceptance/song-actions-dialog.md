@@ -1,19 +1,21 @@
 ---
 documentType: change-acceptance
 runtimeScope: shared
-status: awaiting-acceptance
+status: temporary-accepted
 ---
 
 # Refine the song actions dialog
 
-[中文](../../../zh-cn/变更/验收/歌曲操作弹窗.md)
+[中文](../../../zh-cn/变更/临时验收/歌曲操作弹窗.md)
+
+On 2026-11-29 the user approved temporary acceptance of the Classic Discover and Downloads dialogs integrated on `develop` by [PR #39](https://github.com/WindAndDream/any-music/pull/39). The focused Discover and Downloads component suites passed again, and the [candidate CI](https://github.com/WindAndDream/any-music/actions/runs/46140700751) passed. Installed interaction checks remain open.
 
 Each name in the title area occupies one line and ends with an ellipsis when it overflows.
 
 - [x] `pnpm --filter @any-music/theme-default test CatalogTrackActionsDialog DownloadTrackActionsDialog` passed 20 tests, including the full-name preview.
 - [x] `pnpm --filter @any-music/theme-default typecheck` and `node scripts/check-package-boundaries.mjs` passed.
 - [x] `pnpm build:userscript` and `pnpm --filter @any-music/tauri build:frontend` passed.
-- [ ] In installed Userscript and Tauri builds, verify the two-row layout, name order, single-line ellipsis, icon hover and reduced motion, touch, keyboard dismissal and focus return in Discover and Downloads.
+- [ ] In installed Userscript and Tauri builds that include the change, open the Discover and Downloads dialogs in a narrow layout with a long custom name. Check the two-row summary, name order and ellipsis while opening the full name with touch and keyboard. Close the preview and check focus return. Check the eye icon with reduced motion enabled and disabled.
 
 ## Summary layout and verification
 
