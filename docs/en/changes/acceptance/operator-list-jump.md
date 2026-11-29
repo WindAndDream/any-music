@@ -1,10 +1,10 @@
 ---
 documentType: change-steps
-runtimeScope: shared
-status: awaiting-acceptance
+runtimeScope: tauri
+status: passed
 ---
 
-# Keep lists steady when toggling the operator
+# Keep Windows Listen Later steady when toggling the operator
 
 [中文](../../../zh-cn/变更/验收/操作器列表跳动.md)
 
@@ -26,4 +26,4 @@ The new queue regression reproduced a 176 px scroll-offset change before the fix
 
 `pnpm build:tauri` produced the Windows release executable. Twelve toggles in that executable at desktop and narrow widths kept the scroll offset and the sampled card position steady. The root lint and format checks passed.
 
-Pending runtime checks cover installed Userscript, long download and playlist lists, and platform groups.
+Accepted on 2026-11-29 for the original Windows Listen Later regression, using the development and release checks recorded in [PR #31](https://github.com/WindAndDream/any-music/pull/31). Installed Userscript, long download and playlist lists, and platform groups are in [temporary acceptance](../temporary-acceptance/operator-list-jump-follow-up.md).

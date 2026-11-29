@@ -1,7 +1,7 @@
 ---
 documentType: change-steps
 runtimeScope: tauri
-status: awaiting-acceptance
+status: passed
 ---
 
 # Restore Android release compilation
@@ -14,6 +14,6 @@ Unblock release PR #34 and detect desktop API leaks into Android before the next
 - [x] Run the existing Android arm64 native check as part of required repository CI. Both Android ABIs remain in the release packaging matrix.
 - [x] Reproduce `E0599` locally and verify the fix with `pnpm check:mobile:android`. `pnpm check:mobile:boundaries` and `actionlint` also passed.
 - [x] Build unsigned APKs and AABs with `pnpm build:mobile:android x86_64 --release` and `pnpm build:mobile:android aarch64 --release` on Windows x64 using NDK 30.0.16248370 and OpenJDK 25.0.3. `pnpm test`, `pnpm check:native`, `pnpm check:rust:msrv` and `pnpm check:rust:deny` passed.
-- [ ] Verify required Android CI and the refreshed release candidate. Installed runs and signed release verification remain release acceptance items.
+- [x] The [required Android CI job on PR #35](https://github.com/WindAndDream/any-music/actions/runs/46042220899/job/140652552981) passed. The [rebuilt PR #34 candidate at `da845c9`](https://github.com/WindAndDream/any-music/actions/runs/46043745075) passed arm64 native CI and both arm64 and x64 packaging jobs. The [v0.2.0 release](https://github.com/WindAndDream/any-music/releases/tag/v0.2.0) includes signed APKs and AABs for both ABIs.
 
-Next step is to verify the required Android check on the release-fix PR. After merge, PR #34 must rebuild its updated candidate.
+Accepted on 2026-11-29 for compilation and packaging. Signed-build behavior on devices and distribution channel checks remain in [Android release acceptance](android-release.md).

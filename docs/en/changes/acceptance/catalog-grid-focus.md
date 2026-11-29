@@ -1,10 +1,10 @@
 ---
 documentType: change-steps
-runtimeScope: shared
-status: awaiting-acceptance
+runtimeScope: tauri
+status: passed
 ---
 
-# Discover grid focus in production
+# Discover grid focus in Windows production
 
 [中文](../../../zh-cn/变更/验收/发现页网格焦点.md)
 
@@ -22,4 +22,6 @@ Discover uses the shared grid in Windows and Userscript production, including th
 - `pnpm --filter @any-music/ui --filter @any-music/theme-default typecheck`, `pnpm build:tauri` and `pnpm build:userscript` passed.
 - Tauri catalog WebView and document mask tests passed 9 cases. Userscript bootstrap and built-in theme tests passed 7 cases. The emitted production grid contains the corrected watcher in the main Windows frontend, Windows child catalog script and Userscript.
 
-Next: after the production build, run `pnpm start:tauri`. Search Bilibili, open the results, open and close Track Actions, and return to the Discover directory. Live checks on the rebuilt executable and installed Userscript remain open.
+Accepted on 2026-11-29 for the Windows Bilibili flow. On 2026-11-28 the maintainer ran candidate `1668f3c`, searched Bilibili, entered the result list for the first time, opened and closed Track Actions, and returned to the Discover directory. The candidate source tree matches the `v0.2.1` merge commit `00e1612`. [PR #37 runtime acceptance](https://github.com/WindAndDream/any-music/pull/37)
+
+Installed Userscript coverage has a [separate temporary acceptance record](../temporary-acceptance/catalog-grid-focus-userscript.md).

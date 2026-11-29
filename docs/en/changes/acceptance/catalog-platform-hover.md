@@ -1,7 +1,7 @@
 ---
 documentType: change-acceptance
 runtimeScope: shared
-status: awaiting-acceptance
+status: passed
 ---
 
 # Align the mobile catalog platform highlight
@@ -13,4 +13,5 @@ The Classic Discover track-page highlight follows the visible platform label. Sc
 - [x] `pnpm --filter @any-music/theme-default test` passed all 573 tests, including the padded hover style regression.
 - [x] `pnpm --filter @any-music/theme-default typecheck` and `node scripts/check-package-boundaries.mjs` passed.
 - [x] `pnpm build:userscript` and `pnpm --filter @any-music/tauri build:frontend` passed.
-- [ ] Check the updated highlight for `抖音` and a longer platform name in the mobile layout, then open the list details.
+
+Accepted on 2026-11-29 for the visual adjustment. The audit reran `ProductWorkbench.layout.test.ts` successfully. Its narrow-layout regression covers the label-sized highlight, long-label ellipsis and 44px target. The layout regression and recorded builds satisfy this adjustment.

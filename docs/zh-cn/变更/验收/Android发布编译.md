@@ -1,7 +1,7 @@
 ---
 documentType: change-steps
 runtimeScope: tauri
-status: awaiting-acceptance
+status: passed
 ---
 
 # 恢复 Android 发布编译
@@ -14,6 +14,6 @@ status: awaiting-acceptance
 - [x] 将现有 Android arm64 原生检查纳入仓库必需 CI，两个 Android ABI 继续进入发布打包矩阵。
 - [x] 本地复现 `E0599` 后通过 `pnpm check:mobile:android` 验证修复。`pnpm check:mobile:boundaries` 和 `actionlint` 也已通过。
 - [x] 在 Windows x64 上使用 NDK 30.0.16248370 和 OpenJDK 25.0.3，执行 `pnpm build:mobile:android x86_64 --release` 和 `pnpm build:mobile:android aarch64 --release`，生成未签名的 APK 和 AAB。`pnpm test`、`pnpm check:native`、`pnpm check:rust:msrv` 和 `pnpm check:rust:deny` 均通过。
-- [ ] 验证必需 Android CI 及更新后的发布候选版本。已安装版本实测和签名发布验证仍属于发布验收范围。
+- [x] [PR #35 的必需 Android CI](https://github.com/WindAndDream/any-music/actions/runs/46042220899/job/140652552981)通过。[PR #34 更新候选 `da845c9`](https://github.com/WindAndDream/any-music/actions/runs/46043745075)的 arm64 原生 CI 和 arm64、x64 打包任务均通过。[v0.2.0 正式发布](https://github.com/WindAndDream/any-music/releases/tag/v0.2.0)包含两种 ABI 的签名 APK 和 AAB。
 
-下一步在发布修复 PR 中验证必需的 Android 检查。修复合入后，#34 必须重新构建更新后的候选版本。
+2026-11-29 确认编译和打包范围通过验收。签名产物的设备实测与分发渠道检查继续由 [Android 发布验收](Android发布.md)记录。

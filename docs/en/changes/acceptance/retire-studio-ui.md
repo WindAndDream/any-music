@@ -1,7 +1,7 @@
 ---
 documentType: change-acceptance
 runtimeScope: repository
-status: awaiting-acceptance
+status: passed
 ---
 
 # Retire the Studio interface and stale implementations
@@ -18,4 +18,4 @@ The replaced catalog, library and download panels and the obsolete login experim
 - `pnpm build` passed with workspace type checking, Userscript production output and the Windows Tauri production binary. Both frontend build graphs and the compiled Windows catalog child contain Classic resources. Studio and the retired product panels are absent.
 - `pnpm lint`, `pnpm format:check`, `pnpm check:native`, `pnpm check:rust:msrv` and `pnpm check:rust:deny` passed. The locked pnpm workspace resolves offline.
 
-When live inspection is requested, verify Classic startup with a stored Studio selection in [installed Tampermonkey](theme-userscript.md) and [Windows](theme-windows.md). Check the existing [Windows result viewport handoff](virtual-catalog-lists.md) and [Android](theme-android.md) cases under their own acceptance records.
+Accepted on 2026-11-29 for removal and stored preference fallback. The focused workbench test for a missing Studio selection and both applications’ built-in theme tests passed in the audit. This scope uses the automated regression and production build evidence. Installed startup, physical input and device coverage continue under the [Userscript](theme-userscript.md), [Windows](theme-windows.md), [catalog handoff](virtual-catalog-lists.md) and [Android](theme-android.md) records.
