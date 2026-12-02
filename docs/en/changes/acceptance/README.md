@@ -25,6 +25,7 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 
 ## Passed
 
+- [Plugin package dependency audit](plugin-package-audit.md) · Patched Dalek dependency, strict signature tests and root Rust audit.
 - [Documentation structure](documentation-structure.md) · Bilingual navigation, workflow and evidence verification.
 - [Product README](product-readme.md) · Bilingual product pages, installation links and source setup migration.
 - [Release 0.2.1](release-0-2-1.md) · Candidate, Windows hotfix acceptance, publication and back-merge.
