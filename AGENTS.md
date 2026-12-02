@@ -2,6 +2,7 @@
 
 ## Start work
 
+- Work in the existing repository checkout and use Git branches to separate tasks. Do not create additional project directories for implementation, verification or delivery, including Git worktrees, extra clones or temporary repository copies. See [Git Flow](docs/en/guides/git-flow.md#branches-and-ownership).
 - Start at the [documentation index](docs/en/README.md). Identify `userscript`, `tauri` or `shared`, then read the target module's relevant section, nearest `AGENTS.md`, current implementation and tests. From the repository root, explicitly read the target package guide. For cross-runtime changes, trace and verify each runtime separately.
 - Before adding, modifying or removing code/configuration, create and index a step document under [In progress](docs/en/changes/in-progress/README.md). Record the user's goal, steps and targeted verification. **Keep small fixes small. A few lines and one focused check are enough. Avoid defensive overengineering.**
 - Update the step's next action when switching tasks. Move the record to [Acceptance](docs/en/changes/acceptance/README.md) when implementation is ready, or to [Temporary acceptance](docs/en/changes/temporary-acceptance/README.md) after explicit user approval to proceed with a gap. Follow the [documentation workflow](docs/en/guides/documentation-workflow.md) for statuses, closeout and evidence. User-approved scope and actual verification belong in the same record.

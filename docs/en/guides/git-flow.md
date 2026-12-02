@@ -18,7 +18,9 @@ Chinese counterpart: [Git Flow 团队规范](../../zh-cn/开发指南/GitFlow团
 | `release/<version>`        | Latest `origin/develop`      | `main`, then `develop`                              | Version preparation, regression and release-only fixes; release maintainer |
 | `hotfix/<issue-or-topic>`  | Latest `origin/main`         | `main`, then `develop` and active release if needed | Urgent released-product repair; incident owner                             |
 
-Use lowercase ASCII words separated by hyphens; issue IDs are encouraged, for example `feature/42-virtual-lists`. One owner coordinates shared branches. Each contributor uses a separate checkout/worktree. Keep unrelated work on separate branches; do not share dirty worktrees or commit someone else's unfinished files without authorization.
+Use lowercase ASCII words separated by hyphens. Include an issue ID when available, as in `feature/42-virtual-lists`. One owner coordinates shared branches.
+
+Work in the existing repository checkout and use Git branches to separate tasks. Do not create additional project directories for implementation, verification or delivery, including Git worktrees, extra clones or temporary repository copies. Preserve existing uncommitted changes when switching branches. Do not commit someone else's unfinished files without authorization.
 
 No direct commits/pushes, force pushes or unauthorized deletion on `main`/`develop`. Treat published topic history as shared: update with merges, never rebase or force-push it. An unpublished personal branch may be rebased before its first push. Never use `reset --hard`, `clean -fd` or branch deletion to resolve a teammate's work.
 

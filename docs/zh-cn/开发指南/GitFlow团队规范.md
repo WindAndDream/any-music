@@ -18,7 +18,9 @@ runtimeScope: repository
 | `release/<版本>`       | 最新 `origin/develop` | `main`，随后同步 `develop`                         | 版本准备、回归和发版修复；发布维护者负责   |
 | `hotfix/<任务或主题>`  | 最新 `origin/main`    | `main`，随后同步 `develop`，必要时同步当前 release | 已发布产品的紧急修复；问题负责人负责       |
 
-分支后缀使用小写 ASCII 单词和连字符，建议包含任务编号，例如 `feature/42-virtual-lists`。共享分支指定一位协调人。各成员使用独立检出目录或 worktree，不共用有未提交改动的工作区；未经授权不得提交他人尚未完成的文件。不相关任务放在不同分支。
+分支后缀使用小写 ASCII 单词和连字符，建议包含任务编号，例如 `feature/42-virtual-lists`。共享分支指定一位协调人。
+
+在现有仓库目录内开展工作，用 Git 分支区分不同任务。实现、验证和交付期间，禁止创建额外的项目目录，包括 Git worktree、额外克隆或临时仓库副本。切换分支时保留已有的未提交改动。未经授权不得提交他人尚未完成的文件。
 
 禁止在 `main` / `develop` 直接提交、直接推送、强制推送或擅自删除。已推送的任务分支视为共享历史，通过 merge 更新，不再 rebase 或强推。尚未首次推送的个人分支可以 rebase。不得用 `reset --hard`、`clean -fd` 或删除分支处理他人工作。
 
