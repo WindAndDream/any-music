@@ -16,6 +16,7 @@ runtimeScope: repository
 | Tampermonkey, Shadow DOM, GM requests or single-profile storage                | [Userscript](userscript/README.md) · `apps/userscript`                                          |
 | IPC, accounts, CDP, proxies, native media, desktop or mobile capabilities      | [Tauri](tauri/README.md) · `apps/tauri`                                                         |
 | Disposable image/media resources                                               | [Resource cache](resource-cache.md)                                                             |
+| Standalone browser entry, browser storage and same-origin media                | [Web workbench](web.md) · `apps/web`                                                            |
 | Error propagation and stored operation state                                   | [Error and state model](errors.md)                                                              |
 | Package/import ownership                                                       | [Package boundaries](../architecture/package-boundaries.md)                                     |
 

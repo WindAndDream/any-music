@@ -5,7 +5,7 @@ runtimeScope: shared
 
 # Reusable Package Boundaries
 
-`music-workbench` is shared production composition for the userscript and Tauri, depending on core/ui/audio-composition/plugin-center, with trusted adapters additionally consuming plugin-sdk, and injecting HTTP/storage/login/media/file-save ports. It imports no apps, GM, Node, Tauri or Electron; renderer media remains lazy. Account composition now belongs to `apps/tauri`; the userscript retains one host account/proxy. See [Tauri Runtime](../modules/tauri/runtime.md).
+`music-workbench` is shared product composition for Userscript, Tauri and Web. It depends on core/ui/audio-composition/plugin-center, and trusted adapters also consume plugin-sdk. Applications inject HTTP, storage, login, media and file-save ports. The workbench imports no apps, GM, Node, Tauri or Electron. Renderer media remains lazy. Account composition belongs to [Tauri](../modules/tauri/runtime.md). Userscript retains one host account/proxy and [Web](../modules/web.md) binds browser storage and same-origin test media.
 
 Chinese counterpart: [可复用包边界](../../zh-cn/系统架构/可复用包边界.md).
 
@@ -13,7 +13,7 @@ The project uses pnpm workspaces, catalogs and recursive scripts for audio, plug
 
 ## Dynamic presentation boundary
 
-Workbench additionally depends on `plugin-ui-vue`, which depends only on ui, plugin-sdk and Vue. Its root renders bounded DTOs; `/trusted` assembles build-owned themes and the view outlet; `/directory` stays free of Vue/styles. ui defines controlled presentation/contribution injection without importing SDK or the plugin framework. The registry still stores descriptors rather than components/business instances. Both apps inject the lightweight theme directory.
+Workbench additionally depends on `plugin-ui-vue`, which depends only on ui, plugin-sdk and Vue. Its root renders bounded DTOs; `/trusted` assembles build-owned themes and the view outlet; `/directory` stays free of Vue/styles. ui defines controlled presentation/contribution injection without importing SDK or the plugin framework. The registry stores descriptors. The applications inject the lightweight theme directory.
 
 ## Packages and entry points
 

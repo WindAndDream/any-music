@@ -13,6 +13,7 @@
     "build:dev": "pnpm typecheck && pnpm -r --if-present run build:dev",
     "build:staging": "pnpm typecheck && pnpm -r --if-present run build:staging",
     "build:userscript": "pnpm --filter @any-music/userscript run build:prod",
+    "build:web": "pnpm --filter @any-music/web run build:browser",
     "dev:tauri": "pnpm --filter @any-music/tauri dev",
     "start:tauri": "node scripts/start-tauri.mjs",
     "setup:userscript": "node scripts/setup-userscript-browser.mjs",

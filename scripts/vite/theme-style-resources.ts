@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
+type ThemeStyleConsumer = 'userscript' | 'tauri' | 'web'
+
 function files(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
@@ -13,11 +15,7 @@ function files(directory: string): string[] {
 }
 
 /** Match template scope IDs with independently bundled Shadow-root style resources. */
-export function themeComponentId(
-  root: string,
-  filename: string,
-  app?: 'userscript' | 'tauri',
-): string {
+export function themeComponentId(root: string, filename: string, app?: ThemeStyleConsumer): string {
   const absolute = app ? resolve(root, `apps/${app}`, filename) : filename
   return createHash('sha256')
     .update(relative(root, absolute).replaceAll('\\', '/'))
@@ -26,7 +24,7 @@ export function themeComponentId(
 }
 
 /** Build-known SFC styles are values, activated by the theme transaction, never document CSS. */
-export function themeStyleResources(root: string, app: 'userscript' | 'tauri') {
+export function themeStyleResources(root: string, app: ThemeStyleConsumer) {
   const themeRoots = readdirSync(join(root, 'packages'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name.startsWith('theme-'))
     .map((entry) => [entry.name.slice('theme-'.length), [`packages/${entry.name}/src`]] as const)

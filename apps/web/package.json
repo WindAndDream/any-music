@@ -1,0 +1,35 @@
+{
+  "name": "@any-music/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm build:prod",
+    "build:dev": "vite build --mode dev",
+    "build:staging": "vite build --mode staging",
+    "build:prod": "pnpm build:browser",
+    "build:browser": "vite build --mode prod",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@any-music/core": "workspace:*",
+    "@any-music/music-workbench": "workspace:*",
+    "@any-music/plugin-ui-vue": "workspace:*",
+    "@any-music/theme-default": "workspace:*",
+    "@any-music/ui": "workspace:*",
+    "pinia": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "jsdom": "catalog:",
+    "sass": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

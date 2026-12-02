@@ -14,6 +14,7 @@ Source packages own upstream URL recognition, signatures, DTOs, pagination and m
 | Userscript    | Bilibili, Douyin, NetEase Cloud Music                                                                                           |
 | Tauri desktop | Bilibili, Douyin, NetEase Cloud Music                                                                                           |
 | Tauri mobile  | Bilibili. Android has native account and foreground media ports. See [mobile capabilities](../tauri/mobile.md) for exact scope. |
+| Web           | One built-in same-origin test track. See [Web workbench](../web.md).                                                            |
 
 Applications select `*_BUILT_IN_TARGETS` using the runtime form and reject duplicate provider IDs before construction. Roots expose lightweight descriptors, capabilities, URL scopes and contribution metadata. An unsupported URL is rejected before a request. Lazy modules load on first use, cache success and clear failures for retry. Keep provider IDs such as `bilibili`, module IDs such as `source.bilibili`, contribution IDs such as `source.bilibili/provider`, and stored track IDs distinct.
 
