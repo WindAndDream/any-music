@@ -8,8 +8,9 @@
     "build": "pnpm build:prod",
     "build:dev": "vite build --mode dev",
     "build:staging": "vite build --mode staging",
-    "build:prod": "pnpm build:browser",
+    "build:prod": "pnpm build:browser && pnpm build:service",
     "build:browser": "vite build --mode prod",
+    "build:service": "cargo build -p am-web-service --release --locked",
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
