@@ -9,6 +9,8 @@ runtimeScope: shared
 
 Chinese counterpart: [可复用包边界](../../zh-cn/系统架构/可复用包边界.md).
 
+`apps/web` owns the Web entry and its TypeScript API client. `crates/am-web-service` owns the independent Rust HTTP service, actor resolution and scoped persistence. Its dependency closure stays separate from Tauri and native plugin authority. See the [Web module](../modules/web.md#private-remote-playlists).
+
 The project uses pnpm workspaces, catalogs and recursive scripts for audio, plugins, sources, account and routing packages. Business packages remain private TypeScript source consumed by application builds. SDK/CLI/testkit 0.1.0 are locally packable and passed standalone acceptance; registry publication has not occurred.
 
 ## Dynamic presentation boundary

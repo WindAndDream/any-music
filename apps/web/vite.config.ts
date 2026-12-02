@@ -9,6 +9,14 @@ const workspaceRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 export default defineConfig({
   base: './',
+  build: {
+    rolldownOptions: {
+      input: {
+        local: fileURLToPath(new URL('./index.html', import.meta.url)),
+        remote: fileURLToPath(new URL('./remote.html', import.meta.url)),
+      },
+    },
+  },
   plugins: [
     vue({
       features: {

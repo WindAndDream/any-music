@@ -19,7 +19,7 @@ Any Music resolves music from stable source identities. It plays ordinary tracks
 
 The applications depend on shared packages. Trusted adapters inject transport, data access and permissions into shared behavior. UI emits intents to the workbench. Product data persists stable identities and recipes, while credentials, transient media and runtime caches stay in their owning runtime.
 
-Desktop and mobile currently share the `apps/tauri` entry and its Rust backend. Userscript enters through `apps/userscript` and uses TypeScript with GM ports. The standalone Web workbench enters through `apps/web`. `packages/` holds TypeScript packages and `crates/` holds root Cargo modules.
+Desktop and mobile currently share the `apps/tauri` entry and its Rust backend. Userscript enters through `apps/userscript` and uses TypeScript with GM ports. Web enters through `apps/web` and can connect to the independent Rust backend in `crates/am-web-service`. `packages/` holds TypeScript packages and `crates/` holds root Cargo modules.
 
 | For more detail                                      | Read                                        |
 | ---------------------------------------------------- | ------------------------------------------- |

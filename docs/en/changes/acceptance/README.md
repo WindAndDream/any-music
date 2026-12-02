@@ -22,6 +22,7 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 | [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                 |
 | [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks  |
 | [Android audio and playback](android-audio.md)              | Ducking, calls, physical routes and broader devices                   |
+| [Rust Web playlist service](web-host-playlists.md)          | HTTPS deployment with a real identity provider and two accounts       |
 
 ## Passed
 
