@@ -25,6 +25,7 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 
 ## Passed
 
+- [PR branch preflight](pr-branch-preflight.md) · Topic names are checked before committing. The guide covers PR ancestry and scope.
 - [Plugin package dependency audit](plugin-package-audit.md) · Patched Dalek dependency, strict signature tests and root Rust audit.
 - [Documentation structure](documentation-structure.md) · Bilingual navigation, workflow and evidence verification.
 - [Product README](product-readme.md) · Bilingual product pages, installation links and source setup migration.

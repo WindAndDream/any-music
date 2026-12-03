@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-import { protectedBranches, validatePullRequest, validatePushUpdate } from './lib/git-flow.mjs'
+import { isTopicBranch, validatePullRequest, validatePushUpdate } from './lib/git-flow.mjs'
 
 const git = (args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const mode = process.argv[2]
 if (mode === 'commit') {
   const branch = git(['branch', '--show-current'])
-  assert(branch && !protectedBranches.has(branch), 'Commit on a topic branch, then open a PR')
+  assert(isTopicBranch(branch), 'Commit on a feature/*, fix/*, release/* or hotfix/* branch')
   git(['diff', '--cached', '--check'])
 } else if (mode === 'push') {
   for (const line of readFileSync(0, 'utf8').trim().split(/\r?\n/).filter(Boolean)) {

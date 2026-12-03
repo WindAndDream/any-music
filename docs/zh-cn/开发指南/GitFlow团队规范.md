@@ -37,7 +37,7 @@ git push -u origin feature/42-virtual-lists
 # 创建目标为 develop 的 PR。
 ```
 
-评审前按需将最新 `origin/develop` 合并到任务分支，在任务分支解决冲突。语义冲突由对应模块负责人复核，验证双方行为，尤其是存储格式、取消流程和运行端隔离。同步他人分支时保留原始提交和作者，不将整段分叉历史逐个 cherry-pick，也不使用 “ours” 合并掩盖冲突。
+发布前再次获取 PR 的目标分支。目标为 `develop` 时，执行 `git merge-base --is-ancestor origin/develop HEAD`、`git log origin/develop..HEAD` 和 `git diff origin/develop...HEAD`，核对基线、提交和完整差异，并确认哪些前置提交应纳入 PR。按需同步任务分支后重新核对。在任务分支解决冲突，语义冲突由对应模块负责人复核，验证双方行为，尤其是存储格式、取消流程和运行端隔离。同步他人分支时保留原始提交和作者，不将整段分叉历史逐个 cherry-pick，也不使用 “ours” 合并掩盖冲突。
 
 所有 PR 使用 **Create a merge commit**。规范禁止 squash/rebase 合并，以保留分批提交以及 release、hotfix、回合并的祖先关系；不得同时要求线性历史。合并至少需要一位非作者审核通过、当前提交/合并结果的 CI 通过、所有评审讨论解决。新增提交使原审核失效。Release/Hotfix 还需维护者审批和测试者对明确提交的验收记录，审核者可兼任测试者；代理不得自审或用本地测试替代人工验收。
 
@@ -95,7 +95,7 @@ pnpm build
 
 原生变更还需 `pnpm check:native`、`pnpm check:rust:msrv`、`pnpm check:rust:deny`。结果说明与运行端专属检查遵循[开发工作流](开发工作流.md#验证结果)。CI 在 Windows 上执行这些检查；跨平台发布矩阵单独构建。Windows 通过或他人某次 macOS 通过不代表不同提交、不同设备也通过。外部验收必须记录提交、系统/架构、工具链、命令和限制。启动浏览器、产品或模拟器仍需当前任务明确授权。
 
-`pnpm install --frozen-lockfile` 安装 Husky。`pre-commit` 拦截长期分支／游离提交、暂存空白错误和暂存隐私数据，但允许 Git 作者／提交者的个人邮箱；`commit-msg` 检查格式并扫描说明；`pre-push` 拦截长期分支直接更新/删除、共享历史改写以及 Tag 修改/删除，并要求发布 Tag 为已获取的 `origin/main` 历史上的附注 Tag。同一份推送更新流也检查新增提交隐私与秘密，详见[隐私与密钥规范](隐私与密钥规范.md)。钩子是便捷检查，不是服务端安全边界或完整验证证明。提交及推送前必须执行完整检查，不得关闭钩子绕过规范。
+`pnpm install --frozen-lockfile` 安装 Husky。`pre-commit` 要求使用规范的任务分支，并检查暂存内容的空白和隐私。`commit-msg` 检查格式并扫描说明。`pre-push` 拦截长期分支直接更新/删除、共享历史改写以及 Tag 修改/删除，并要求发布 Tag 为已获取的 `origin/main` 历史上的附注 Tag。同一份推送更新流也检查新增提交隐私与秘密，详见[隐私与密钥规范](隐私与密钥规范.md)。钩子是便捷检查，不是服务端安全边界或完整验证证明。提交及推送前必须执行完整检查，不得关闭钩子绕过规范。
 
 ## Release、Hotfix 与同步
 
