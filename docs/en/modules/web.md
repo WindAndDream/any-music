@@ -33,11 +33,13 @@ The configured issuer supplies short-lived RS256 access JWTs with `typ: at+jwt`,
 
 `remote.html` opens the remote playlist page. Supply an access token issued for this service to list playlists and, when allowed, create one. The page keeps the token and results in memory. Disconnecting clears them and cancels requests. The standalone Classic entry continues to use its browser library. [User and resource ownership](web-host-ownership.md).
 
-### Deployment
+### Future HTTPS deployment
 
 1. Run `pnpm build:web-service` to build the Rust executable. Deploy `target/release/am-web-service` (`am-web-service.exe` on Windows) for the server's operating system and architecture, then start it with the environment below. Keep the SQLite database and binding file in a private service directory outside the document root.
 2. Deploy the `pnpm build:web` output as static files on an HTTPS origin. On that origin, forward `api/v1/playlists` under the same static prefix to upstream `/api/v1/playlists`. Preserve the HTTP method, bearer header and request body. For example, a page at `/music/remote.html` calls `/music/api/v1/playlists`. Keep authorization headers and request bodies out of proxy logs. Use a loopback address for direct local testing.
 3. Provision bindings before startup. Multiple verified subjects may share an owner only when the operator gives them the same local user ID. To revoke a binding or rotate the verification key, update the configuration and restart the service. Keep a single service instance over its persistent database for this slice.
+
+Before deploying, build both artifacts and run `pnpm check:web:deployment` from the repository root with OpenSSL on `PATH`. This check starts the release executable behind a temporary loopback HTTPS origin and uses generated identities and a temporary SQLite database. [Smoke check results](../changes/acceptance/web-https-smoke.md).
 
 | Environment variable          | Value                                                                                                                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

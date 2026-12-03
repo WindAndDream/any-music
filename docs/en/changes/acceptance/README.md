@@ -22,7 +22,6 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 | [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                 |
 | [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks  |
 | [Android audio and playback](android-audio.md)              | Ducking, calls, physical routes and broader devices                   |
-| [Rust Web playlist service](web-host-playlists.md)          | HTTPS deployment with a real identity provider and two accounts       |
 
 ## Passed
 
@@ -37,5 +36,7 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 - [Discover favorite button](catalog-favorite-label.md) · Short label and batch action.
 - [Catalog platform hover](catalog-platform-hover.md) · Narrow-layout highlight and button sizing.
 - [First Web workbench flow](web-first-workbench-flow.md) · Chrome audio signal, playlist save and replay after a full reload.
+- [Rust Web playlist service](web-host-playlists.md) · Local synthetic bearer checks, private playlists and SQLite restart.
 - [Web local SQLite workbench](web-local-sqlite.md) · Local Chrome creates and restores a SQLite playlist after reload and service restart.
 - [Web Classic local playlist editing](web-classic-local-playlist-editing.md) · Rename, reorder, remove and replay after reloading the local build in Chrome.
+- [Web HTTPS deployment smoke check](web-https-smoke.md) · Release assets, private playlists and SQLite restart on a loopback HTTPS subpath.
