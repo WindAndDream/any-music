@@ -3,15 +3,19 @@ import type { HttpClient } from '@any-music/core'
 
 const MAX_TEST_MEDIA_BYTES = 128 * 1024
 
-/** The browser owns transport for the one asset published with this build. */
-export function createSameOriginMediaHttp(mediaUrl: URL, origin: string): HttpClient {
-  if (mediaUrl.origin !== origin || !['https:', 'http:'].includes(mediaUrl.protocol))
-    throw new AppError('access-denied', 'Web 测试曲目必须与应用同源。')
-  const allowedUrl = mediaUrl.href
+/** The browser owns transport for assets published with this build. */
+export function createSameOriginMediaHttp(mediaUrls: readonly URL[], origin: string): HttpClient {
+  const allowedUrls = new Set(
+    mediaUrls.map((url) => {
+      if (url.origin !== origin || !['https:', 'http:'].includes(url.protocol))
+        throw new AppError('access-denied', 'Web 测试曲目必须与应用同源。')
+      return url.href
+    }),
+  )
 
   return {
     async request(request) {
-      if (request.url !== allowedUrl || (request.method && request.method !== 'GET'))
+      if (!allowedUrls.has(request.url) || (request.method && request.method !== 'GET'))
         throw new AppError('access-denied', '此 Web 入口只读取随应用发布的测试曲目。')
 
       const controller = new AbortController()
@@ -25,7 +29,7 @@ export function createSameOriginMediaHttp(mediaUrl: URL, origin: string): HttpCl
 
       try {
         controller.signal.throwIfAborted()
-        const response = await fetch(allowedUrl, {
+        const response = await fetch(request.url, {
           mode: 'same-origin',
           redirect: 'error',
           credentials: request.credentials ?? 'same-origin',

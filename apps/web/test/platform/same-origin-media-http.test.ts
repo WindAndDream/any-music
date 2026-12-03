@@ -3,11 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createSameOriginMediaHttp } from '../../src/platform/same-origin-media-http'
 
 const mediaUrl = new URL('https://example.test/music/test-track.wav')
-const http = createSameOriginMediaHttp(mediaUrl, mediaUrl.origin)
+const highToneUrl = new URL('test-high-tone.wav', mediaUrl)
+const http = createSameOriginMediaHttp([mediaUrl, highToneUrl], mediaUrl.origin)
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('allows a byte range against the published asset and refuses other URLs before fetching', async () => {
+it('allows byte ranges against the published assets and refuses other URLs before fetching', async () => {
   const fetch = vi.fn(
     async () =>
       new Response(new Uint8Array([82, 73]), {
@@ -32,6 +33,10 @@ it('allows a byte range against the published asset and refuses other URLs befor
       headers,
     }),
   )
+  await expect(http.request({ url: highToneUrl.href, headers })).resolves.toMatchObject({
+    status: 206,
+  })
+  expect(fetch).toHaveBeenLastCalledWith(highToneUrl.href, expect.objectContaining({ headers }))
   await expect(http.request({ url: 'https://example.org/test-track.wav' })).rejects.toMatchObject({
     code: 'access-denied',
   })
@@ -40,7 +45,7 @@ it('allows a byte range against the published asset and refuses other URLs befor
       code: 'access-denied',
     },
   )
-  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
 
 it('rejects a cancelled read before sending and aborts a body that exceeds its byte limit', async () => {

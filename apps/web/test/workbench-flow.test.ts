@@ -111,6 +111,7 @@ it('plays the same-origin track through Classic and restores its playlist after 
   await mount()
   await createPlaylist()
   await discoverTrack()
+  await waitForElement('[data-am-focus-key="track:web-test:audio:high-tone:play"]')
   await click(`[data-am-focus-key="track:${trackId}:play"]`)
   const audio = target.querySelector('audio')!
   await vi.waitFor(() => expect(audio.src).toMatch(/test-track\.wav$/))

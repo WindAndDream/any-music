@@ -3,7 +3,7 @@
 Read the [Web module](../../docs/en/modules/web.md) and the [shared workbench guide](../../packages/music-workbench/AGENTS.md).
 
 - Compose the embedded workbench with the build-owned Classic root. Keep Web storage, Fetch and source asset URLs under this application.
-- The fixture source resolves one stable identity to a same-origin asset at playback time. Keep bytes and resolved URLs out of storage. Keep external plugin policy set to `none`.
+- The fixture source resolves each stable track identity to its bundled same-origin asset at playback time. Keep bytes and resolved URLs out of storage. Keep external plugin policy set to `none`.
 - Browser storage uses the `any-music:web:` namespace. Surface storage exceptions through `AppError` so the workbench can report failed saves.
 - The separate `remote.html` entry calls the same-origin playlist service. Keep its bearer and data in memory, cancel requests on disconnection/disposal and discard stale results.
 - The Web platform composes its optional Rust backend in `crates/am-web-service`. Run `pnpm build:web-service` for the standalone binary.
