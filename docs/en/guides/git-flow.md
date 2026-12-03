@@ -18,7 +18,9 @@ Chinese counterpart: [Git Flow 团队规范](../../zh-cn/开发指南/GitFlow团
 | `release/<version>`        | Latest `origin/develop`      | `main`, then `develop`                              | Version preparation, regression and release-only fixes; release maintainer |
 | `hotfix/<issue-or-topic>`  | Latest `origin/main`         | `main`, then `develop` and active release if needed | Urgent released-product repair; incident owner                             |
 
-Use lowercase ASCII words separated by hyphens; issue IDs are encouraged, for example `feature/42-virtual-lists`. One owner coordinates shared branches. Each contributor uses a separate checkout/worktree. Keep unrelated work on separate branches; do not share dirty worktrees or commit someone else's unfinished files without authorization.
+Use lowercase ASCII words separated by hyphens. Include an issue ID when available, as in `feature/42-virtual-lists`. One owner coordinates shared branches.
+
+Work in the existing repository checkout and use Git branches to separate tasks. Do not create additional project directories for implementation, verification or delivery, including Git worktrees, extra clones or temporary repository copies. Preserve existing uncommitted changes when switching branches. Do not commit someone else's unfinished files without authorization.
 
 No direct commits/pushes, force pushes or unauthorized deletion on `main`/`develop`. Treat published topic history as shared: update with merges, never rebase or force-push it. An unpublished personal branch may be rebased before its first push. Never use `reset --hard`, `clean -fd` or branch deletion to resolve a teammate's work.
 
@@ -35,7 +37,7 @@ git push -u origin feature/42-virtual-lists
 # Open a PR with base develop.
 ```
 
-Before review, fetch and merge `origin/develop` into the topic branch when needed. Resolve conflicts on the topic branch and ask the affected owner to review semantic conflicts. Verify both sides' behavior, especially storage formats, cancellation and runtime isolation. Preserve the original commits and authors when synchronizing another contributor's branch. Do not cherry-pick an entire divergent history or use an “ours” merge to silence conflicts.
+Before publishing, fetch the PR base again. Check `git merge-base --is-ancestor origin/develop HEAD`, `git log origin/develop..HEAD` and `git diff origin/develop...HEAD` for a PR to `develop`. Confirm which preceding commits belong in the PR. Synchronize the topic with the current base when needed, then repeat the checks. Resolve conflicts on the topic branch and ask the affected owner to review semantic conflicts. Verify both sides' behavior, especially storage formats, cancellation and runtime isolation. Preserve the original commits and authors when synchronizing another contributor's branch. Do not cherry-pick an entire divergent history or use an “ours” merge to silence conflicts.
 
 All PRs use **Create a merge commit**. Squash/rebase merging is disabled by policy so release, hotfix and back-merge ancestry remains auditable and responsibility-based commits survive. Linear-history protection must remain off. Normal merges have at least one approval from a reviewer other than the author, passing CI for the current head/merge result, and resolved conversations. New commits invalidate the previous approval. Release/hotfix approval must include a maintainer and a tester's recorded acceptance; a reviewer may also be that tester. Agents cannot approve their own work or substitute local tests for human acceptance.
 
@@ -93,7 +95,7 @@ pnpm build
 
 Native changes additionally require `pnpm check:native`, `pnpm check:rust:msrv` and `pnpm check:rust:deny`. Follow [Development Workflow](development-workflow.md#verification-results) for reporting results and runtime-specific checks. CI runs these checks on Windows. Release builds cover the declared target matrix separately; neither a Windows pass nor another developer's macOS pass proves a different commit/device. Record commit, OS/architecture, toolchain, commands and remaining limits with external acceptance. Live UI/browser/emulator checks still require explicit task authorization.
 
-`pnpm install --frozen-lockfile` installs Husky. `pre-commit` rejects long-lived/detached branches, staged whitespace errors, private identities and staged data; `commit-msg` validates and scans messages; `pre-push` rejects direct protected-branch updates/deletion, shared-history rewrites and tag moves/deletion. It requires annotated tags on fetched `origin/main` history. Hooks are convenience checks, not server security or proof of full validation. The same pre-push stream also checks incoming commit privacy and secrets; see [Privacy and Secret Handling](privacy-and-secrets.md). Run all root gates before committing and pushing; do not disable hooks to bypass policy.
+`pnpm install --frozen-lockfile` installs Husky. `pre-commit` requires a supported topic branch and checks staged whitespace and privacy. `commit-msg` validates and scans messages. `pre-push` rejects direct protected-branch updates/deletion, shared-history rewrites and tag moves/deletion. It requires annotated tags on fetched `origin/main` history. Hooks are convenience checks, not server security or proof of full validation. The same pre-push stream also checks incoming commit privacy and secrets; see [Privacy and Secret Handling](privacy-and-secrets.md). Run all root gates before committing and pushing; do not disable hooks to bypass policy.
 
 ## Releases, hotfixes and synchronization
 
