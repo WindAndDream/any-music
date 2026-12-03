@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   app.unmount()
   target.remove()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -82,6 +83,8 @@ it('ignores a response from the disconnected actor and hides creation for a read
 
 it('lists and creates local SQLite playlists without a bearer', async () => {
   app.unmount()
+  const readStorage = vi.spyOn(Storage.prototype, 'getItem')
+  const writeStorage = vi.spyOn(Storage.prototype, 'setItem')
   const fetch = vi.fn()
   fetch.mockResolvedValueOnce(Response.json({ playlists: [], canCreate: true }))
   fetch.mockResolvedValueOnce(
@@ -101,6 +104,8 @@ it('lists and creates local SQLite playlists without a bearer', async () => {
     expect(request.headers.has('Authorization')).toBe(false)
     expect(request.mode).toBe('same-origin')
   }
+  expect(readStorage).not.toHaveBeenCalled()
+  expect(writeStorage).not.toHaveBeenCalled()
 })
 
 function enter(selector: string, value: string) {

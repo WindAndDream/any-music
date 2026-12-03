@@ -24,6 +24,19 @@ runtimeScope: repository
 
 首批远程链路由服务端预配置内部用户 ID，并分别授予 `playlists:read` 或 `playlists:create`。每个请求通过自己的已验证访问令牌获取唯一的操作身份，服务没有全局的当前用户。浏览器可用新的令牌重新连接，并清除旧连接的数据、忽略其迟到结果。本地档案管理、破坏性数据操作、账号绑定界面、转移、远程播放及同步均在这两个权限之外。参见[产品与插件数据归属](插件/数据归属.md)和 [Web 工作台](Web工作台.md)。
 
+## 各端产品存储
+
+各应用在挂载共享工作台之前配置 `WorkbenchRuntime.storage`。共享资料库仓库通过 `StableValueStorage` 端口读写逻辑键 `local-library:v1`，由应用决定实际存储和命名空间。
+
+| 入口                                       | 存储与启动行为                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web Classic（`index.html`）                | `mountWebWorkbench` 注入 `webStorage`。同一个浏览器配置文件和精确的源下，从 `any-music:web:local-library:v1` 加载资料库，并保存修改到同一键。其他工作台键也使用 Web 前缀。                                                                                 |
+| Web 本机 SQLite（`/local-playlists.html`） | 页面在内存保留结果，通过同源 `GET` 和 `POST` 调用 `/api/v1/playlists`。`am-web-service --local` 打开 Web SQLite 文件，使用安装身份 `web-local`。服务重启后从同一文件恢复歌单摘要。[本机运行和数据库位置](Web工作台.md#本机运行与-sqlite)。                 |
+| Tauri 桌面端                               | `configureTauriWorkbench` 等待 `createProductStorage`。适配器通过 `load_product_data` 和 `save_product_data` IPC，恢复并对齐 WebView 的 `any-music:tauri:product:v2` 镜像和桌面应用本机数据目录中的 `product.json`。资料库通过共享代际存储向两个镜像提交。 |
+| Tampermonkey 用户脚本                      | 首次展开启动器时等待 `createGmProductStorage`。适配器通过 `GM.getValue` 加载共享代际存储的数据，通过 `GM.setValue` 持久化，通过 `GM.deleteValue` 回收旧代际。`any-music:userscript:` 键归已安装脚本的管理器存储所有。                                      |
+
+Web 正常启动没有自动读取或导入 Tauri 快照、Userscript 代际数据或另一 Web 入口资料的路径。Classic 可移植歌单导入由用户选取文件触发，通过当前运行端的资料库仓库写入。显式启动的归属预检只读取所选 Web 存储。[合成存储隔离验证](../变更/验收/Web产品存储隔离.md)。
+
 ## 本机 Web 的归属依据
 
 | 身份或记录         | 当前存储中的依据                                                                                                                                                                                              |

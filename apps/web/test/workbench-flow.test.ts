@@ -140,6 +140,50 @@ it('plays the same-origin track through Classic and restores its playlist after 
   await waitForElement(`[aria-label="打开《${trackTitle}》的操作"]`)
 })
 
+it('creates, edits and restores Classic playlists using only Web storage', async () => {
+  const otherEntries = {
+    'any-music:tauri:product:v2': JSON.stringify({ marker: 'desktop-fixture' }),
+    'any-music:userscript:product-data:commit': JSON.stringify({ marker: 'manager-fixture' }),
+    'local-library:v1': JSON.stringify({ marker: 'unscoped-fixture' }),
+  }
+  for (const [key, value] of Object.entries(otherEntries)) localStorage.setItem(key, value)
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+
+  await mount()
+  expect(read.mock.calls.map(([key]) => key)).toContain(libraryKey)
+  await createPlaylist()
+  const created = JSON.parse(localStorage.getItem(libraryKey)!).playlists[0]
+  expect(created).toMatchObject({ name: playlistName, trackIds: [] })
+
+  const renamed = '已改名的 Web 测试歌单'
+  await click(`[aria-label^="打开歌单 ${playlistName}，0 首歌曲"]`)
+  await click('[aria-label="歌单信息"]')
+  await click('[data-playlist-field="name"]')
+  await enter('input[placeholder="给歌单起个名字"]', renamed)
+  await click('.playlist-editor__primary')
+  expect(JSON.parse(localStorage.getItem(libraryKey)!).playlists).toEqual([
+    expect.objectContaining({ id: created.id, name: renamed, trackIds: [] }),
+  ])
+
+  await remount()
+  await click('[data-am-focus-key="navigation:playlists"]')
+  await waitForElement(`[aria-label^="打开歌单 ${renamed}，0 首歌曲"]`)
+
+  expect(write.mock.calls.map(([key]) => key)).toContain(libraryKey)
+  expect(
+    [...read.mock.calls, ...write.mock.calls].every(([key]) => key.startsWith('any-music:web:')),
+  ).toBe(true)
+  expect(
+    Object.fromEntries(
+      Object.entries(localStorage).filter(([key]) => !key.startsWith('any-music:web:')),
+    ),
+  ).toEqual(otherEntries)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('reports a localStorage quota failure and restores the last saved playlist', async () => {
   await mount()
   await createPlaylist()
