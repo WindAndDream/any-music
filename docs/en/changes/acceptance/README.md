@@ -37,4 +37,5 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 - [Discover favorite button](catalog-favorite-label.md) · Short label and batch action.
 - [Catalog platform hover](catalog-platform-hover.md) · Narrow-layout highlight and button sizing.
 - [First Web workbench flow](web-first-workbench-flow.md) · Chrome audio signal, playlist save and replay after a full reload.
+- [Web local SQLite workbench](web-local-sqlite.md) · Local Chrome creates and restores a SQLite playlist after reload and service restart.
 - [Web Classic local playlist editing](web-classic-local-playlist-editing.md) · Rename, reorder, remove and replay after reloading the local build in Chrome.

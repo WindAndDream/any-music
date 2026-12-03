@@ -1,6 +1,7 @@
 use std::{path::Path, sync::OnceLock, time::Duration};
 
-use am_web_service::{IdentityResolver, PlaylistStore, playlist_router};
+use am_web_service::{IdentityResolver, PlaylistStore, local_workbench_router, playlist_router};
+use axum::Router;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, get_current_timestamp};
 use pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
 use reqwest::{Client, StatusCode};
@@ -77,6 +78,17 @@ impl TestService {
             PlaylistStore::open(path).unwrap(),
         );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        Self::spawn(listener, app)
+    }
+
+    async fn start_local(path: &Path, dist: &Path) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = local_workbench_router(port, dist, PlaylistStore::open(path).unwrap());
+        Self::spawn(listener, app)
+    }
+
+    fn spawn(listener: TcpListener, app: Router) -> Self {
         let url = format!("http://{}/api/v1/playlists", listener.local_addr().unwrap());
         let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let client = Client::builder()
@@ -113,6 +125,68 @@ impl TestService {
         self.server.abort();
         assert!(self.server.await.unwrap_err().is_cancelled());
     }
+}
+
+#[tokio::test]
+async fn loopback_workbench_persists_playlists_and_requires_same_origin() {
+    let directory = tempdir().unwrap();
+    let database = directory.path().join("playlists.sqlite3");
+    let dist = directory.path().join("dist");
+    std::fs::create_dir(&dist).unwrap();
+    std::fs::write(dist.join("remote.html"), "Local playlist page").unwrap();
+    let service = TestService::start_local(&database, &dist).await;
+    let origin = service.url.trim_end_matches("/api/v1/playlists");
+
+    let page = service.client.get(origin).send().await.unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+    assert_eq!(page.headers()["x-frame-options"], "DENY");
+    assert_eq!(page.text().await.unwrap(), "Local playlist page");
+
+    let create = |service: &TestService| {
+        service
+            .client
+            .post(&service.url)
+            .json(&json!({ "name": "P-LOCAL" }))
+    };
+    for site in ["cross-site", "none"] {
+        let denied = create(&service)
+            .header("sec-fetch-site", site)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    }
+    let denied = create(&service)
+        .header("host", "example.test")
+        .header("sec-fetch-site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+
+    let created = create(&service)
+        .header("sec-fetch-site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let playlist = created.json::<Value>().await.unwrap()["playlist"].clone();
+    service.stop().await;
+
+    let service = TestService::start_local(&database, &dist).await;
+    let read = service
+        .client
+        .get(&service.url)
+        .header("sec-fetch-site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(read.status(), StatusCode::OK);
+    assert_eq!(
+        read.json::<Value>().await.unwrap(),
+        json!({ "playlists": [playlist], "canCreate": true })
+    );
+    service.stop().await;
 }
 
 #[tokio::test]

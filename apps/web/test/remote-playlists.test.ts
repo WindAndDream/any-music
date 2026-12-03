@@ -80,6 +80,29 @@ it('ignores a response from the disconnected actor and hides creation for a read
   expect(target.textContent).not.toContain('创建歌单')
 })
 
+it('lists and creates local SQLite playlists without a bearer', async () => {
+  app.unmount()
+  const fetch = vi.fn()
+  fetch.mockResolvedValueOnce(Response.json({ playlists: [], canCreate: true }))
+  fetch.mockResolvedValueOnce(
+    Response.json({ playlist: { id: 'playlist:created', name: 'P-LOCAL', createdAtMs: 1000 } }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  app = createApp(RemotePlaylists, { local: true })
+  app.mount(target)
+
+  await vi.waitFor(() => expect(target.textContent).toContain('还没有本机歌单'))
+  expect(target.querySelector('input[type=password]')).toBeNull()
+  enter('input', 'P-LOCAL')
+  await submit()
+  await vi.waitFor(() => expect(target.querySelector('li')?.textContent).toContain('P-LOCAL'))
+  expect(fetch.mock.calls.map(([, request]) => request.method)).toEqual(['GET', 'POST'])
+  for (const [, request] of fetch.mock.calls) {
+    expect(request.headers.has('Authorization')).toBe(false)
+    expect(request.mode).toBe('same-origin')
+  }
+})
+
 function enter(selector: string, value: string) {
   const input = target.querySelector<HTMLInputElement>(selector)!
   input.value = value

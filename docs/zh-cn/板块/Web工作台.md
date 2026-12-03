@@ -15,6 +15,16 @@ Web 适配器将工作台的稳定值写入当前源的 `localStorage`，使用 
 
 运行 `pnpm build:web`，把 `apps/web/dist` 及其 `assets` 目录部署在同一个 HTTP(S) 源下。产物使用相对 URL，支持子路径部署。验证结果见[变更记录](../变更/验收/Web首条工作台链路.md)。
 
+## 本机运行与 SQLite
+
+1. 在仓库根目录运行 `pnpm build:web` 和 `pnpm start:web:local`。
+2. 用浏览器打开 `http://127.0.0.1:8787/`，会直接进入 SQLite 歌单页。点击**创建歌单**保存名称和可选简介，刷新页面或重启服务后仍可读取。点击**打开本地工作台**进入 Classic 播放。
+3. 在启动终端按 `Ctrl+C` 停止服务。再次启动时使用同一个数据库文件即可读取已保存的歌单。
+
+本机服务只监听 `127.0.0.1`，提供已构建的页面，并接收浏览器的同源歌单请求。本机安装对应一个可读写的用户，无需外部账号。SQLite 默认放在操作系统的用户数据目录下，文件为 `any-music/web/playlists.sqlite3`。Windows 的用户数据目录为 `%LOCALAPPDATA%`。设置 `AM_WEB_DATABASE_FILE` 可指定 `apps/web/dist` 之外的持久化文件，设置 `AM_WEB_PORT` 可更换端口。SQLite 保存歌单名称、简介和 ID。Classic 可播放资料库继续使用浏览器的 `localStorage`，也可由静态构建独立提供。
+
+两份产物构建完成后，也可直接为平台可执行文件传入 `--local apps/web/dist`。下文的 Bearer 模式供后续部署使用。
+
 ## 私有远程歌单
 
 `crates/am-web-service` 是 Web 平台可独立部署的 Rust 后端，采用 Axum 和 SQLite，归根 Cargo workspace 管理。`GET /api/v1/playlists` 返回用户的私有歌单摘要与 `canCreate`。`POST /api/v1/playlists` 接收 `name` 和可选的 `description`，规范化 Unicode 和空白，执行大小写无关的重名校验，返回已提交的歌单。读写按解析后的用户作用域执行。请求 JSON 上限为 4 KiB，每个用户最多可创建 1,000 张歌单。SQLite 沿用现有版本 1 的结构，持久化稳定 ID、名称、简介和创建时间。

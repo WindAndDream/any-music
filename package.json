@@ -15,6 +15,7 @@
     "build:userscript": "pnpm --filter @any-music/userscript run build:prod",
     "build:web": "pnpm --filter @any-music/web run build:browser",
     "build:web-service": "pnpm --filter @any-music/web run build:service",
+    "start:web:local": "cargo run -p am-web-service --release --locked -- --local apps/web/dist",
     "dev:tauri": "pnpm --filter @any-music/tauri dev",
     "start:tauri": "node scripts/start-tauri.mjs",
     "setup:userscript": "node scripts/setup-userscript-browser.mjs",

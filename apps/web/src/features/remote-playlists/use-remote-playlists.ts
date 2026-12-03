@@ -10,19 +10,19 @@ export function useRemotePlaylists() {
   const connected = shallowRef(false)
   const canCreate = shallowRef(false)
   const error = shallowRef('')
-  let token = ''
+  let token: string | undefined
   let active: AbortController | undefined
 
   function disconnect(): void {
     active?.abort()
     active = undefined
-    token = ''
+    token = undefined
     playlists.value = []
     busy.value = connected.value = canCreate.value = false
     error.value = ''
   }
 
-  async function connect(nextToken: string): Promise<void> {
+  async function connect(nextToken?: string): Promise<void> {
     disconnect()
     await run(async (request) => {
       const result = await listRemotePlaylists(nextToken, request.signal)

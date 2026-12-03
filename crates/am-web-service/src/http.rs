@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
@@ -6,33 +6,100 @@ use axum::{
     extract::{Request, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
-    routing::any,
+    response::{IntoResponse, Redirect, Response},
+    routing::{any, get},
 };
 use serde_json::json;
 use tokio::{sync::Mutex, time::timeout};
+use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
     error::ServiceError,
-    identity::{IdentityResolver, Permission},
+    identity::{Actor, IdentityResolver, Permission},
     playlists::{PlaylistInput, PlaylistStore},
 };
 
 #[derive(Clone)]
 struct Service {
-    identity: Arc<IdentityResolver>,
+    identity: Identity,
     playlists: Arc<Mutex<PlaylistStore>>,
 }
 
+#[derive(Clone)]
+enum Identity {
+    Bearer(Arc<IdentityResolver>),
+    Local,
+}
+
+impl Identity {
+    fn authenticate(&self, headers: &HeaderMap) -> Result<Actor, ServiceError> {
+        match self {
+            Self::Bearer(resolver) => resolver.authenticate(
+                headers
+                    .get(header::AUTHORIZATION)
+                    .and_then(|value| value.to_str().ok()),
+            ),
+            Self::Local
+                if headers
+                    .get("sec-fetch-site")
+                    .is_some_and(|value| value == "same-origin") =>
+            {
+                Ok(Actor::local_installation())
+            }
+            Self::Local => Err(ServiceError::Forbidden),
+        }
+    }
+}
+
 pub fn playlist_router(identity: IdentityResolver, playlists: PlaylistStore) -> Router {
-    Router::new()
-        .route("/api/v1/playlists", any(playlists_route))
+    playlist_routes(Identity::Bearer(Arc::new(identity)), playlists)
         .fallback(|| async { ServiceError::NotFound })
         .layer(middleware::from_fn(response_headers))
+}
+
+pub fn local_workbench_router(port: u16, dist: &Path, playlists: PlaylistStore) -> Router {
+    let authority = HeaderValue::from_str(&format!("127.0.0.1:{port}"))
+        .expect("the loopback socket is a valid Host header");
+    playlist_routes(Identity::Local, playlists)
+        .layer(middleware::from_fn(response_headers))
+        .route(
+            "/",
+            get(|| async { Redirect::temporary("/local-playlists.html") }),
+        )
+        .route_service(
+            "/local-playlists.html",
+            ServeFile::new(dist.join("remote.html")),
+        )
+        .route_service("/index.html", ServeFile::new(dist.join("index.html")))
+        .nest_service(
+            "/assets",
+            ServeDir::new(dist.join("assets")).append_index_html_on_directories(false),
+        )
+        .layer(middleware::from_fn_with_state(authority, local_request))
+}
+
+fn playlist_routes(identity: Identity, playlists: PlaylistStore) -> Router {
+    Router::new()
+        .route("/api/v1/playlists", any(playlists_route))
         .with_state(Service {
-            identity: Arc::new(identity),
+            identity,
             playlists: Arc::new(Mutex::new(playlists)),
         })
+}
+
+async fn local_request(
+    State(authority): State<HeaderValue>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if request.headers().get(header::HOST) != Some(&authority) {
+        return ServiceError::Forbidden.into_response();
+    }
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    response
 }
 
 async fn response_headers(request: Request, next: Next) -> Response {
@@ -70,12 +137,7 @@ async fn playlists_route(
         }
         _ => return Err(ServiceError::MethodNotAllowed),
     };
-    let actor = service.identity.authenticate(
-        parts
-            .headers
-            .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok()),
-    )?;
+    let actor = service.identity.authenticate(&parts.headers)?;
     let mut store = timeout(Duration::from_millis(250), service.playlists.lock_owned())
         .await
         .map_err(|_| ServiceError::Busy)?;

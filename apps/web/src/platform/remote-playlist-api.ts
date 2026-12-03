@@ -17,14 +17,14 @@ interface RemotePlaylistList {
 }
 
 export function listRemotePlaylists(
-  token: string,
+  token: string | undefined,
   signal: AbortSignal,
 ): Promise<RemotePlaylistList> {
   return request(token, signal)
 }
 
 export async function createRemotePlaylist(
-  token: string,
+  token: string | undefined,
   input: RemotePlaylistInput,
   signal: AbortSignal,
 ): Promise<RemotePlaylistSummary> {
@@ -33,14 +33,15 @@ export async function createRemotePlaylist(
 }
 
 async function request<T>(
-  token: string,
+  token: string | undefined,
   signal: AbortSignal,
   input?: RemotePlaylistInput,
 ): Promise<T> {
   if (!window.isSecureContext)
     throw new AppError('access-denied', '请通过 HTTPS 或本机回环地址打开远程歌单。')
   const endpoint = new URL('./api/v1/playlists', window.location.href)
-  const headers = new Headers({ Authorization: `Bearer ${token}` })
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
   if (input) headers.set('Content-Type', 'application/json')
 
   let response: Response

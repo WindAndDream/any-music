@@ -15,6 +15,16 @@ The test source resolves each stable track identity to its bundled URL on demand
 
 Run `pnpm build:web` and serve `apps/web/dist` from one HTTP(S) origin, including its `assets` directory. Relative build URLs allow a subpath deployment. See the [change record](../changes/acceptance/web-first-workbench-flow.md) for verification.
 
+## Run locally with SQLite
+
+1. From the repository root, run `pnpm build:web` and `pnpm start:web:local`.
+2. Open `http://127.0.0.1:8787/` in your browser. The SQLite playlist page opens automatically. Use **创建歌单** to save a name and optional description. Reload or restart the service to read the saved playlists. Use **打开本地工作台** for Classic playback.
+3. Press `Ctrl+C` in the launch terminal to stop. Start it again with the same database file to reopen the library.
+
+The local service listens only on `127.0.0.1`. It serves the built pages and accepts playlist requests from the same browser origin. One installation owner has read and create access without a provider account. By default, `any-music/web/playlists.sqlite3` lives in the OS user data directory (`%LOCALAPPDATA%` on Windows). Set `AM_WEB_DATABASE_FILE` to use another persistent file outside `apps/web/dist`, or `AM_WEB_PORT` to change the port. The service stores playlist names, descriptions and IDs in SQLite. Classic stores its playable library in browser `localStorage` and can also be served on its own from the static build.
+
+After building both outputs, you can also run the platform binary directly with `--local apps/web/dist`. The build guide below describes the separate bearer-authenticated mode reserved for future deployment work.
+
 ## Private remote playlists
 
 `crates/am-web-service` is the Web platform's independently deployable Rust backend. It uses Axum and SQLite and belongs to the root Cargo workspace. `GET /api/v1/playlists` returns private playlist summaries and `canCreate`. `POST /api/v1/playlists` accepts exactly `name` and optional `description`, normalizes Unicode and whitespace, enforces case-insensitive uniqueness and returns the committed playlist. Reads and writes use the resolved owner's scope. Requests accept up to 4 KiB of JSON and each owner can create up to 1,000 playlists. SQLite retains the existing version-1 schema and stores stable IDs, names, descriptions and creation times.

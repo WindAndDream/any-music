@@ -30,6 +30,13 @@ pub(crate) struct Actor {
 }
 
 impl Actor {
+    pub(crate) fn local_installation() -> Self {
+        Self {
+            local_user_id: "web-local".into(),
+            permissions: vec![Permission::Read, Permission::Create],
+        }
+    }
+
     pub(crate) fn allows(&self, permission: Permission) -> bool {
         self.permissions.contains(&permission)
     }
