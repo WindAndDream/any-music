@@ -10,3 +10,7 @@ export type { ProductData, ProductCore, CoreLibrary, PluginDataNamespace } from 
 export { PRODUCT_DATA_LIMITS } from './product-data'
 
 export { createPlaylistCoverCache } from './playlist-cover-cache'
+export {
+  inspectLocalMusicLibrary,
+  LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
+} from './local-music-library-repository'

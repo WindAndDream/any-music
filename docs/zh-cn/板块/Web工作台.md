@@ -21,7 +21,7 @@ Web 适配器将工作台的稳定值写入当前源的 `localStorage`，使用 
 2. 用浏览器打开 `http://127.0.0.1:8787/`，会直接进入 SQLite 歌单页。点击**创建歌单**保存名称和可选简介，刷新页面或重启服务后仍可读取。点击**打开本地工作台**进入 Classic 播放。
 3. 在启动终端按 `Ctrl+C` 停止服务。再次启动时使用同一个数据库文件即可读取已保存的歌单。
 
-本机服务只监听 `127.0.0.1`，提供已构建的页面，并接收浏览器的同源歌单请求。本机安装对应一个可读写的用户，无需外部账号。SQLite 默认放在操作系统的用户数据目录下，文件为 `any-music/web/playlists.sqlite3`。Windows 的用户数据目录为 `%LOCALAPPDATA%`。设置 `AM_WEB_DATABASE_FILE` 可指定 `apps/web/dist` 之外的持久化文件，设置 `AM_WEB_PORT` 可更换端口。SQLite 保存歌单名称、简介和 ID。Classic 可播放资料库继续使用浏览器的 `localStorage`，也可由静态构建独立提供。
+本机服务只监听 `127.0.0.1`，提供已构建的页面，并接收浏览器的同源歌单请求。本机安装对应一个可读写的用户，无需外部账号。SQLite 默认放在操作系统的用户数据目录下，文件为 `any-music/web/playlists.sqlite3`。Windows 的用户数据目录为 `%LOCALAPPDATA%`。设置 `AM_WEB_DATABASE_FILE` 可指定 `apps/web/dist` 之外的持久化文件，设置 `AM_WEB_PORT` 可更换端口。SQLite 保存歌单名称、简介和 ID。Classic 可播放资料库继续使用浏览器的 `localStorage`，也可由静态构建独立提供。[只读归属预检](Web宿主数据归属.md#只读迁移预检)。
 
 两份产物构建完成后，也可直接为平台可执行文件传入 `--local apps/web/dist`。下文的 Bearer 模式供后续部署使用。
 

@@ -14,7 +14,15 @@ use crate::{
 };
 
 const APPLICATION_ID: i64 = 0x414d5750;
+pub(crate) const PLAYLIST_DATABASE_VERSION: (i64, i64) = (APPLICATION_ID, 1);
 const MAX_PLAYLISTS: i64 = 1000;
+
+pub(crate) fn playlist_database_version(db: &Connection) -> rusqlite::Result<(i64, i64)> {
+    Ok((
+        db.pragma_query_value(None, "application_id", |row| row.get(0))?,
+        db.pragma_query_value(None, "user_version", |row| row.get(0))?,
+    ))
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,10 +49,8 @@ impl PlaylistStore {
         let mut db = Connection::open(path)?;
         db.busy_timeout(Duration::from_millis(250))?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let app_id: i64 = tx.pragma_query_value(None, "application_id", |row| row.get(0))?;
-        let version: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        match (app_id, version) {
-            (APPLICATION_ID, 1) => {}
+        match playlist_database_version(&tx)? {
+            PLAYLIST_DATABASE_VERSION => {}
             (0, 0)
                 if !tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |row| {
                     row.get(0)
@@ -62,7 +68,7 @@ impl PlaylistStore {
                     CREATE INDEX playlists_owner ON playlists (owner, sequence);",
                 )?;
                 tx.pragma_update(None, "application_id", APPLICATION_ID)?;
-                tx.pragma_update(None, "user_version", 1)?;
+                tx.pragma_update(None, "user_version", PLAYLIST_DATABASE_VERSION.1)?;
             }
             _ => return Err(rusqlite::Error::InvalidQuery),
         }

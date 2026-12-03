@@ -38,5 +38,6 @@ Check the applicable real-world scenarios for each implemented scope. Each page 
 - [First Web workbench flow](web-first-workbench-flow.md) · Chrome audio signal, playlist save and replay after a full reload.
 - [Rust Web playlist service](web-host-playlists.md) · Local synthetic bearer checks, private playlists and SQLite restart.
 - [Web local SQLite workbench](web-local-sqlite.md) · Local Chrome creates and restores a SQLite playlist after reload and service restart.
+- [Web local ownership preflight](web-local-ownership-preflight.md) · Synthetic Classic and SQLite checks verify current ownership and preserve source data.
 - [Web Classic local playlist editing](web-classic-local-playlist-editing.md) · Rename, reorder, remove and replay after reloading the local build in Chrome.
 - [Web HTTPS deployment smoke check](web-https-smoke.md) · Release assets, private playlists and SQLite restart on a loopback HTTPS subpath.

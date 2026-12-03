@@ -4,12 +4,27 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use am_web_service::{IdentityResolver, PlaylistStore, local_workbench_router, playlist_router};
+use am_web_service::{
+    IdentityResolver, PlaylistStore, inspect_local_playlists, local_workbench_router,
+    playlist_router,
+};
 use tokio::net::TcpListener;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    let preflight_path = match args.as_slice() {
+        [mode] if mode == "--preflight" => Some(local_database_path()?),
+        [mode, database] if mode == "--preflight" => Some(PathBuf::from(database)),
+        _ => None,
+    };
+    if let Some(database) = preflight_path {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&inspect_local_playlists(&database))?
+        );
+        return Ok(());
+    }
     let port: u16 = env::var("AM_WEB_PORT")
         .unwrap_or_else(|_| "8787".into())
         .parse()?;
@@ -22,7 +37,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return run_local(port, Path::new(dist)).await;
     }
     if !args.is_empty() {
-        return Err(io::Error::other("Usage: am-web-service [--local <web-dist>]").into());
+        return Err(io::Error::other(
+            "Usage: am-web-service [--local <web-dist> | --preflight [<sqlite-file>]]",
+        )
+        .into());
     }
 
     let bind: IpAddr = env::var("AM_WEB_BIND")
