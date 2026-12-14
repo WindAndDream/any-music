@@ -147,8 +147,12 @@ const intro = computed(() =>
           :popover-key="presentation.actionOpenerId.value"
           animate
         >
-          <template #default="{ item: { entry, track } }">
-            <div class="history-record list__cell" :data-am-continuity-item="entry.id">
+          <template #default="{ item: { entry, track }, virtualPlacement }">
+            <div
+              class="history-record list__cell"
+              :class="{ 'history-record--virtual': virtualPlacement }"
+              :data-am-continuity-item="entry.id"
+            >
               <TrackRow
                 :selectable="history.operatorOpen.value"
                 :track="track"
@@ -184,5 +188,9 @@ const intro = computed(() =>
   container: am-track-card / inline-size;
   display: grid;
   min-inline-size: 0;
+}
+/* VirtualGridCell already owns the am-track-card inline-size container; avoid double containment. */
+.history-record--virtual {
+  container: none;
 }
 </style>

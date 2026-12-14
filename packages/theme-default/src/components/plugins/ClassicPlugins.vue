@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSidebarGridMotion } from '@any-music/ui'
 import type { PluginCenterDisplay } from '@any-music/ui'
 import AppDialog from '@any-music/ui/components/AppDialog.vue'
 import AppIcon from '@any-music/ui/components/AppIcon.vue'
@@ -6,7 +7,7 @@ import MusicListEmptyState from '@any-music/ui/components/music-sources/MusicLis
 import PluginDetailsDialog from '@any-music/ui/components/plugins/PluginDetailsDialog.vue'
 import PluginDisplayOptions from '@any-music/ui/components/plugins/PluginDisplayOptions.vue'
 import type { UiThemeFeatureMap } from '@any-music/ui/theme'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { useClassicPlugins } from '../../composables/use-classic-plugins'
 import ClassicCollectionControls from '../library/ClassicCollectionControls.vue'
@@ -65,6 +66,8 @@ const filters = [
   { id: 'external', title: '外置' },
 ] as const
 const slideDirection = shallowRef<'forward' | 'back'>('forward')
+const pluginItems = useTemplateRef<HTMLElement>('pluginItems')
+useSidebarGridMotion({ element: pluginItems })
 watch(
   filter,
   (next, previous) => {
@@ -170,6 +173,7 @@ function manageDetails(): void {
           <legend class="am-sr-only">插件列表</legend>
           <div
             v-if="visible.length"
+            ref="pluginItems"
             class="classic-plugins__items"
             :data-display="mobileLayout ? 'grid' : display"
           >
