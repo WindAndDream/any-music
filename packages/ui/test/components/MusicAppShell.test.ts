@@ -1,7 +1,9 @@
 import MusicAppShell from '@any-music/ui/components/MusicAppShell.vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, reactive } from 'vue'
+import { defineComponent, h, inject, nextTick, reactive } from 'vue'
 
+import { sidebarTransitionKey } from '../../src/composables/use-sidebar-grid-motion'
+import type { SidebarTransitionState } from '../../src/composables/use-sidebar-grid-motion'
 import { findCatalogElement, mountCatalogComponent } from './music-sources/catalog-test-renderer'
 
 const cleanups: (() => void)[] = []
@@ -30,8 +32,15 @@ function mountShell(sidebarSide: 'left' | 'right') {
     hasPlayer: false,
     hasMobileNavigation: false,
   })
+  let providedTransition: Readonly<{ value: SidebarTransitionState | undefined }> | undefined
+  const probe = defineComponent({
+    setup() {
+      providedTransition = inject(sidebarTransitionKey, undefined)
+      return () => h('div')
+    },
+  })
   const view = mountCatalogComponent(
-    defineComponent({ setup: () => () => h(MusicAppShell, props) }),
+    defineComponent({ setup: () => () => h(MusicAppShell, props, { default: () => h(probe) }) }),
     {},
   )
   cleanups.push(view.unmount)
@@ -48,6 +57,14 @@ function mountShell(sidebarSide: 'left' | 'right') {
     ownerDocument: {
       defaultView: {
         matchMedia: () => reducedMotion,
+        getComputedStyle: () => ({
+          getPropertyValue: (name: string) =>
+            name === '--am-size-sidebar-expanded'
+              ? '248px'
+              : name === '--am-size-sidebar-collapsed'
+                ? '72px'
+                : '',
+        }),
         requestAnimationFrame(callback: FrameRequestCallback) {
           frames.set(++frameId, callback)
           return frameId
@@ -66,8 +83,7 @@ function mountShell(sidebarSide: 'left' | 'right') {
       String(shell.props.class).includes('music-app-shell--mobile-drawer-transition'),
     isSidebarAnimated: () =>
       String(shell.props.class).includes('music-app-shell--sidebar-transition'),
-    isPreparingExpansion: () =>
-      String(shell.props.class).includes('music-app-shell--preparing-sidebar-expansion'),
+    getSidebarTransition: () => providedTransition?.value,
     runAnimationFrames() {
       for (let frame = 0; frame < 2; frame++) {
         const callbacks = [...frames.values()]
@@ -188,7 +204,7 @@ describe('MusicAppShell responsive drawer motion', () => {
     expect(view.getAnimations).toHaveBeenCalledTimes(1)
   })
 
-  it('lets the content reflow before opening a settled desktop rail', async () => {
+  it('starts desktop rail expansion immediately and publishes rail delta without a preparation stall', async () => {
     const view = mountShell('left')
     view.props.sidebarCollapsed = true
     await nextTick()
@@ -200,19 +216,22 @@ describe('MusicAppShell responsive drawer motion', () => {
     view.getAnimations.mockReturnValue([expand])
     view.props.sidebarCollapsed = false
     await nextTick()
-    expect(view.isPreparingExpansion()).toBe(true)
-
-    view.runAnimationFrames()
-    await nextTick()
-    expect(view.isPreparingExpansion()).toBe(false)
     expect(view.isSidebarAnimated()).toBe(true)
-    expect(view.getAnimations).not.toHaveBeenCalled()
+    expect(view.getSidebarTransition()).toEqual({
+      side: 'left',
+      direction: 'expand',
+      railDelta: 176,
+    })
 
     view.runAnimationFrames()
+    expect(view.getAnimations).toHaveBeenCalledTimes(1)
+    expect(view.isSidebarAnimated()).toBe(true)
+
     expand.finish()
     await Promise.resolve()
     await nextTick()
     expect(view.isSidebarAnimated()).toBe(false)
+    expect(view.getSidebarTransition()).toBeUndefined()
   })
 
   it('animates mobile open/close, tolerates quick reversals and clears motion after its own slide', async () => {

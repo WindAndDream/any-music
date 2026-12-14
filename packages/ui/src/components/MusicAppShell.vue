@@ -3,7 +3,8 @@ import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from '
 
 import { useBackHandler } from '../composables/use-back-navigation'
 import { useOverlayKeyboard } from '../composables/use-overlay-keyboard'
-import { collapsingSidebarSideKey } from '../composables/use-sidebar-collapse-grid-motion'
+import { sidebarTransitionKey } from '../composables/use-sidebar-grid-motion'
+import type { SidebarTransitionState } from '../composables/use-sidebar-grid-motion'
 interface Props {
   /** Userscript overlays the host page; desktop and mobile webviews embed the same shell in a root. */
   presentation?: 'overlay' | 'embedded'
@@ -49,12 +50,23 @@ const previousFocus = shallowRef<HTMLElement>()
 const mobileNavigationHeight = shallowRef(0)
 const isMobileDrawerTransitioning = shallowRef(false)
 const isSidebarTransitioning = shallowRef(false)
-const isPreparingSidebarExpansion = shallowRef(false)
+const sidebarRailDelta = shallowRef<number>()
+
+function parsePx(value: string | undefined): number {
+  const trimmed = value?.trim()
+  return trimmed && trimmed.endsWith('px') ? Number.parseFloat(trimmed) : Number.NaN
+}
 
 provide(
-  collapsingSidebarSideKey,
-  computed(() =>
-    isSidebarTransitioning.value && props.sidebarCollapsed ? props.sidebarSide : undefined,
+  sidebarTransitionKey,
+  computed<SidebarTransitionState | undefined>(() =>
+    isSidebarTransitioning.value
+      ? {
+          side: props.sidebarSide,
+          direction: props.sidebarCollapsed ? 'collapse' : 'expand',
+          railDelta: sidebarRailDelta.value,
+        }
+      : undefined,
   ),
 )
 
@@ -73,16 +85,20 @@ watch(
       view.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       isSidebarTransitioning.value = false
-      isPreparingSidebarExpansion.value = false
+      sidebarRailDelta.value = undefined
       return
     }
 
-    // Give the narrower content layout a frame before opening a settled rail.
-    // A reversal keeps the in-flight rail responsive and uses the same final layout.
-    isPreparingSidebarExpansion.value = !isCollapsed && !isSidebarTransitioning.value
+    const style = view.getComputedStyle?.(element)
+    const expanded = parsePx(style?.getPropertyValue('--am-size-sidebar-expanded'))
+    const collapsed = parsePx(style?.getPropertyValue('--am-size-sidebar-collapsed'))
+    sidebarRailDelta.value =
+      Number.isFinite(expanded) && Number.isFinite(collapsed) && expanded > collapsed
+        ? expanded - collapsed
+        : undefined
     isSidebarTransitioning.value = true
     let active = true
-    let frame: number
+    let frame = 0
     const finish = () => {
       if (active) isSidebarTransitioning.value = false
     }
@@ -103,12 +119,7 @@ watch(
       if (transition) void transition.finished.then(finish, finish)
       else finish()
     }
-    if (isPreparingSidebarExpansion.value) {
-      afterLayout(() => {
-        isPreparingSidebarExpansion.value = false
-        afterLayout(trackRailMotion)
-      })
-    } else afterLayout(trackRailMotion)
+    afterLayout(trackRailMotion)
     onCleanup(() => {
       active = false
       view.cancelAnimationFrame(frame)
@@ -227,7 +238,6 @@ defineSlots<{
       'music-app-shell--embedded': props.presentation === 'embedded',
       'music-app-shell--sidebar-collapsed': props.sidebarCollapsed,
       'music-app-shell--sidebar-transition': isSidebarTransitioning,
-      'music-app-shell--preparing-sidebar-expansion': isPreparingSidebarExpansion,
       'music-app-shell--mobile-drawer-open': isMobileDrawerOpen,
       'music-app-shell--mobile-drawer-transition': isMobileDrawerTransitioning,
       'music-app-shell--without-player': !props.hasPlayer,
@@ -383,8 +393,8 @@ defineSlots<{
 }
 
 @media (width > 768px) and (prefers-reduced-motion: no-preference) {
-  .music-app-shell--preparing-sidebar-expansion {
-    --am-size-sidebar: var(--am-size-sidebar-collapsed);
+  .music-app-shell__sidebar {
+    contain: layout style paint;
   }
 
   .music-app-shell--sidebar-transition {
@@ -393,22 +403,43 @@ defineSlots<{
   }
 
   .music-app-shell--sidebar-transition > .music-app-shell__content {
-    /* Size against the shell, so the moving track never resizes the content.
-       Anchor it to the far edge while the rail slides into the reserved space. */
-    inline-size: calc(100cqi - var(--am-size-sidebar-expanded));
+    /* Expand: keep the scroll container's outer width at the collapsed-rail size anchored to the
+       far edge and reserve the rail delta as rail-side padding. The inner content-box lays out at
+       the final expanded-rail width immediately (zero reflow at settle), while the padding box
+       keeps cards gliding out from the rail region unclipped as the sidebar covers it. */
+    --am-shell-expand-inset-start: calc(
+      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
+    );
+    --am-shell-expand-inset-end: 0px;
+    --am-shell-expand-shadow-x: calc(
+      -1 * (var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed))
+    );
+    inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
     justify-self: end;
+    box-sizing: border-box;
+    padding-inline-start: var(--am-shell-expand-inset-start);
+  }
+
+  .music-app-shell--sidebar-transition[data-sidebar-side='right'] > .music-app-shell__content {
+    --am-shell-expand-inset-start: 0px;
+    --am-shell-expand-inset-end: calc(
+      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
+    );
+    --am-shell-expand-shadow-x: calc(
+      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
+    );
+    justify-self: start;
+    padding-inline-start: 0;
+    padding-inline-end: var(--am-shell-expand-inset-end);
   }
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed
     > .music-app-shell__content {
-    /* Use the wider layout from the start of collapse and reveal its overhang as the rail slides. */
+    /* Collapse: use the wider layout from the start and slide it with the retracting rail. */
     inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
     justify-self: start;
+    padding-inline: 0;
     will-change: transform;
-  }
-
-  .music-app-shell--sidebar-transition[data-sidebar-side='right'] > .music-app-shell__content {
-    justify-self: start;
   }
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed[data-sidebar-side='right']

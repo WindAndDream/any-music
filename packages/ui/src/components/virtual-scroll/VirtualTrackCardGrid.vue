@@ -1,8 +1,11 @@
 <script setup lang="ts" generic="T">
-import { computed, effectScope, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, effectScope, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
-import { useSidebarCollapseGridMotion } from '../../composables/use-sidebar-collapse-grid-motion'
+import {
+  sidebarTransitionKey,
+  useSidebarGridMotion,
+} from '../../composables/use-sidebar-grid-motion'
 import { useMeasuredVirtualGrid } from '../../composables/virtual-scroll/use-measured-virtual-grid'
 import type { MeasuredVirtualGridItem } from '../../composables/virtual-scroll/use-measured-virtual-grid'
 import { useVirtualGridCssLayout } from '../../composables/virtual-scroll/use-virtual-grid-css-layout'
@@ -94,10 +97,12 @@ const result = useMeasuredVirtualGrid({
     css.refresh()
   },
 })
-useSidebarCollapseGridMotion({
+const sidebarTransition = inject(sidebarTransitionKey, undefined)
+useSidebarGridMotion({
   element: itemsElement,
   scrollElement: () => props.scrollElement,
   getLayout: () => ({ width: result.context.metrics.value.listWidth, ...css.layout.value }),
+  hasKeyedColumnMotion: true,
 })
 const anchor = useVirtualScrollAnchor({
   context: result.context,
@@ -158,7 +163,9 @@ const motion = useVirtualGridMoveTransition({
     layoutGeneration: props.layoutGeneration,
     layout: props.layout,
   })),
-  enabled: () => props.animate && result.context.metrics.value.ready,
+  // Sidebar transitions run unified viewport-coordinate FLIP across both same-column and
+  // column-crossing layouts; suspend grid-local FLIP during that window to avoid double motion.
+  enabled: () => props.animate && result.context.metrics.value.ready && !sidebarTransition?.value,
 })
 // Kept separate from CSS reading so geometry publishes before layout-dependent natural reads.
 watch(

@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+
+import { useSidebarGridMotion } from '../composables/use-sidebar-grid-motion'
+
 /** 集合入口按实际内容宽度排列，供平台与歌单卡片共用；窄于理想列宽时自然单列。 */
 defineSlots<{ default(): unknown }>()
+const grid = useTemplateRef<HTMLElement>('grid')
+useSidebarGridMotion({ element: grid })
 </script>
 
 <template>
-  <div class="collection-grid"><slot /></div>
+  <div ref="grid" class="collection-grid"><slot /></div>
 </template>
 
 <style scoped>
