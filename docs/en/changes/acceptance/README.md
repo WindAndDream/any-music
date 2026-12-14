@@ -34,6 +34,14 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 - [Song actions dialog](2026/12/song-actions-dialog.md) · Narrow Discover and Downloads summary, full-name preview, focus return and reduced-motion eye hover in Tauri and Userscript.
 - [Playback failure feedback and automatic skipping](2026/12/playback-failure-feedback.md) · Top notice, persisted auto-skip switch and single-pass stop on all-failing queues in Tauri and Userscript.
 - [Operator toggle in Userscript and additional collections](2026/12/operator-list-jump-follow-up.md) · Zero scroll/card jump and focus return across long collections and platform groups in Tauri and Userscript.
+- [PR branch preflight](2026/12/pr-branch-preflight.md) · Topic names are checked before committing. The guide covers PR ancestry and scope.
+- [Web product storage isolation](2026/12/web-product-storage-isolation.md) · Classic writes and remount, SQLite process restart and runtime storage adapter checks with synthetic data.
+- [Web local ownership preflight](2026/12/web-local-ownership-preflight.md) · Synthetic Classic and SQLite checks verify current ownership and preserve source data.
+- [Web local SQLite workbench](2026/12/web-local-sqlite.md) · Local Chrome creates and restores a SQLite playlist after reload and service restart.
+- [Web HTTPS deployment smoke check](2026/12/web-https-smoke.md) · Release assets, private playlists and SQLite restart on a loopback HTTPS subpath.
+- [Web Classic local playlist editing](2026/12/web-classic-local-playlist-editing.md) · Rename, reorder, remove and replay after reloading the local build in Chrome.
+- [Rust Web playlist service](2026/12/web-host-playlists.md) · Local synthetic bearer checks, private playlists and SQLite restart.
+- [First Web workbench flow](2026/12/web-first-workbench-flow.md) · Chrome audio signal, playlist save and replay after a full reload.
 - [Plugin package dependency audit](2026/12/plugin-package-audit.md) · Patched Dalek dependency, strict signature tests and root Rust audit.
 
 ### 2026-11

@@ -1,5 +1,5 @@
 import { validateModuleWhen } from './module-conditions'
-import { freezeModuleData, ModuleFrameworkError } from './module-contracts'
+import { freezeModuleData, MODULE_RUNTIMES, ModuleFrameworkError } from './module-contracts'
 import type {
   ExtensionPoint,
   ModuleDescriptor,
@@ -131,7 +131,7 @@ export class ContributionRegistry {
         if (contribution.when) validateModuleWhen(contribution.when)
         if (contribution.scope) {
           const allowed: Record<string, readonly string[]> = {
-            runtimes: ['userscript', 'tauri'],
+            runtimes: MODULE_RUNTIMES,
             forms: ['desktop', 'mobile'],
             areas: point.scopeValues?.areas ?? [],
             listTypes: point.scopeValues?.listTypes ?? [],

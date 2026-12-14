@@ -1,11 +1,11 @@
 # Shared music workbench
 
-Shared scope; consume capabilities through the [shared contracts](../../docs/en/modules/README.md). Each application's guide owns Userscript/Tauri differences.
+Shared scope; consume capabilities through the [shared contracts](../../docs/en/modules/README.md). Each application's guide owns runtime differences.
 
-- Production Userscript, Tauri desktop and future mobile share business orchestration, player, downloads, repository validation and product entry points. No GM, Tauri, Electron, Node or app imports.
+- Userscript, Tauri and Web share business orchestration, player, repository validation and product entry points. No GM, Tauri, Electron, Node or app imports.
 - Vue/browser media belong to explicit renderer consumers and must not load through document-start entries.
 - Configure WorkbenchRuntime before mounting: applications inject HTTP, stable storage, sources, login and proxy configuration. Storage keys contain business suffixes only; runtimes add namespaces.
-- Userscript injects GM HTTP/storage and host capabilities; Tauri injects IPC/Rust HTTP, separate product storage, media grants and native saving. Workbench knows no GM secrets, account cookies or WebView authentication. Shared algorithms never bypass ports.
+- Userscript injects GM HTTP/storage and host capabilities; Tauri injects IPC/Rust HTTP, separate product storage, media grants and native saving. Web injects browser storage and same-origin test media. Workbench knows no GM secrets, account cookies or WebView authentication. Shared algorithms never bypass ports.
 - Controlled contracts and neutral UI stay in ui. applications inject complete theme definitions/loaders/resources; createWorkbenchThemeFeatures projects the existing controller into public ui/theme contracts. Production never imports a concrete theme. Only one complete theme.root contribution is admitted; extraction chrome/catalog/library factories are unsupported. Source protocols belong to plugin-source-bilibili / plugin-source-douyin. Runtime identity/proxy routing do not enter player logic.
 - Complete-root settings/overlay features project ordinary settings, pickers and global feedback. Project source descriptors rather than executable plugins. Actual settings close invalidates its editing scope synchronously and advances presentation identity; theme replacement retains it. Account/proxy models, native consent and recovery remain host-owned.
 - `src/plugin-adapters` owns trusted core/wire conversion; SDK never depends on core. examples grant no authority; product catalogs use named nativePluginAuthority ports with authority retained natively.

@@ -1,5 +1,6 @@
 /** Trusted host contracts. These tokens and implementation IDs are never an external SDK. */
-export type ModuleRuntime = 'userscript' | 'tauri'
+export const MODULE_RUNTIMES = ['userscript', 'tauri', 'web'] as const
+export type ModuleRuntime = (typeof MODULE_RUNTIMES)[number]
 export type ModuleForm = 'desktop' | 'mobile'
 export interface ModuleContext {
   runtime: ModuleRuntime
