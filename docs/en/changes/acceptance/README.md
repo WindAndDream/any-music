@@ -7,31 +7,42 @@ runtimeScope: repository
 
 [中文](../../../zh-cn/变更/验收/文档索引.md)
 
-Check the applicable real-world scenarios for each implemented scope. Each page records its own evidence, open cases and next action. Use [temporary acceptance](../temporary-acceptance/README.md) only after the user's explicit approval of an incomplete scope.
+Check the applicable real-world scenarios for each implemented scope. Keep `awaiting-acceptance` records at the root of this directory, and archive `passed` records under `YYYY/MM/` by acceptance month. Each page records its own evidence, open cases and next action. Use [temporary acceptance](../temporary-acceptance/README.md) only after the user's explicit approval of an incomplete scope.
 
 ## Awaiting acceptance
 
-| Scope                                                       | Next check                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| [Userscript themes](theme-userscript.md)                    | Current installed production bundle and physical input                |
-| [Windows themes](theme-windows.md)                          | Physical input and real system dialogs                                |
-| [Android themes](theme-android.md)                          | Broader devices, configurations and longer sessions                   |
-| [Library virtual lists](virtual-library-lists.md)           | Individual consumer check before staging or production activation     |
-| [Catalog virtual lists](virtual-catalog-lists.md)           | Real paging, input and Windows host/child handoff                     |
-| [Desktop plugins](desktop-plugin-delivery.md)               | Renew exact target admission and verify actual installer registration |
-| [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                 |
-| [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks  |
-| [Android audio and playback](android-audio.md)              | Ducking, calls, physical routes and broader devices                   |
+| Scope                                                       | Next check                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [Userscript themes](theme-userscript.md)                    | Current installed production bundle and physical input                        |
+| [Windows themes](theme-windows.md)                          | Physical input and real system dialogs                                        |
+| [Android themes](theme-android.md)                          | Broader devices, configurations and longer sessions                           |
+| [Library virtual lists](virtual-library-lists.md)           | Individual consumer check before staging or production activation             |
+| [Catalog virtual lists](virtual-catalog-lists.md)           | Real paging, input and Windows host/child handoff                             |
+| [Desktop plugins](desktop-plugin-delivery.md)               | Interactive native rollback/file dialogs and actual OS installer registration |
+| [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                         |
+| [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks          |
+| [Android audio and playback](android-audio.md)              | Ducking, calls, physical routes and broader devices                           |
 
 ## Passed
 
-- [Plugin package dependency audit](plugin-package-audit.md) · Patched Dalek dependency, strict signature tests and root Rust audit.
-- [Documentation structure](documentation-structure.md) · Bilingual navigation, workflow and evidence verification.
-- [Product README](product-readme.md) · Bilingual product pages, installation links and source setup migration.
-- [Release 0.2.1](release-0-2-1.md) · Candidate, Windows hotfix acceptance, publication and back-merge.
-- [Android release compilation](android-release-compilation.md) · Required native CI and both Android ABIs package successfully.
-- [Windows Discover grid focus](catalog-grid-focus.md) · Bilibili results, Track Actions and return to Discover.
-- [Windows Listen Later operator toggle](operator-list-jump.md) · Scroll position stays stable in development and production builds.
-- [Studio interface retirement](retire-studio-ui.md) · Removal and stored preference fallback.
-- [Discover favorite button](catalog-favorite-label.md) · Short label and batch action.
-- [Catalog platform hover](catalog-platform-hover.md) · Narrow-layout highlight and button sizing.
+### 2026-12
+
+- [Grid and sidebar performance](2026/12/grid-performance.md) · Sparse O(K log K) row geometry, native border-box ResizeObserver direct measurement, synchronized breakpoint CSS reads and matched GM/Tauri BEFORE/AFTER remeasurement.
+- [Release 0.2.0](2026/12/release-0-2-0.md) · Published `v0.2.0` release closed on user decision as superseded by `v0.2.1` installed-runtime acceptance.
+- [Discover grid focus in installed Userscript](2026/12/catalog-grid-focus-userscript.md) · Bilibili results, Track Actions, focus return and Discover directory in installed Tampermonkey.
+- [Song actions dialog](2026/12/song-actions-dialog.md) · Narrow Discover and Downloads summary, full-name preview, focus return and reduced-motion eye hover in Tauri and Userscript.
+- [Playback failure feedback and automatic skipping](2026/12/playback-failure-feedback.md) · Top notice, persisted auto-skip switch and single-pass stop on all-failing queues in Tauri and Userscript.
+- [Operator toggle in Userscript and additional collections](2026/12/operator-list-jump-follow-up.md) · Zero scroll/card jump and focus return across long collections and platform groups in Tauri and Userscript.
+- [Plugin package dependency audit](2026/12/plugin-package-audit.md) · Patched Dalek dependency, strict signature tests and root Rust audit.
+
+### 2026-11
+
+- [Release 0.2.1](2026/11/release-0-2-1.md) · Candidate, Windows hotfix acceptance, publication and back-merge.
+- [Android release compilation](2026/11/android-release-compilation.md) · Required native CI and both Android ABIs package successfully.
+- [Windows Discover grid focus](2026/11/catalog-grid-focus.md) · Bilibili results, Track Actions and return to Discover.
+- [Windows Listen Later operator toggle](2026/11/operator-list-jump.md) · Scroll position stays stable in development and production builds.
+- [Studio interface retirement](2026/11/retire-studio-ui.md) · Removal and stored preference fallback.
+- [Discover favorite button](2026/11/catalog-favorite-label.md) · Short label and batch action.
+- [Catalog platform hover](2026/11/catalog-platform-hover.md) · Narrow-layout highlight and button sizing.
+- [Product README](2026/11/product-readme.md) · Bilingual product pages, installation links and source setup migration.
+- [Documentation structure](2026/11/documentation-structure.md) · Bilingual navigation, workflow and evidence verification.
