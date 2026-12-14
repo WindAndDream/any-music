@@ -89,6 +89,10 @@ const result = useMeasuredVirtualGrid({
   overscan: () => props.overscan ?? 2,
   cacheLimit: props.cacheLimit,
   retainedIndexes: () => [...(props.retainedIndexes ?? []), ...interactionIndexes.value],
+  onBeforeWidthChange: (nextWidth) => {
+    width.value = nextWidth
+    css.refresh()
+  },
 })
 useSidebarCollapseGridMotion({
   element: itemsElement,

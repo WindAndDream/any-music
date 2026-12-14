@@ -543,4 +543,50 @@ describe('semantic virtual scroll anchoring (injected geometry, no browser layou
     ])
     expect(test.context.refresh).not.toHaveBeenCalled()
   })
+
+  it('avoids forcing scrollTop DOM reads during scrolling and when geometry changes do not shift the anchor', async () => {
+    let scrollTop = 25
+    const reads = vi.fn(() => scrollTop)
+    const writes = vi.fn((offset: number) => {
+      scrollTop = offset
+    })
+    const element = Object.assign(new EventTarget(), { style: createStyle('auto', 'important') })
+    Object.defineProperty(element, 'scrollTop', { get: reads, set: writes })
+    const root = shallowRef<HTMLElement | null>(element as unknown as HTMLElement)
+    const geometry = shallowRef(createGeometry(['a', 'b', 'c', 'd']))
+    const metrics = shallowRef<VirtualScrollMetrics>({
+      ready: true,
+      viewportWidth: 500,
+      viewportHeight: 20,
+      listWidth: 500,
+      scrollOffset: scrollTop,
+      listOffset: 0,
+    })
+    const context = {
+      metrics: readonly(metrics),
+      scrollElement: computed(() => root.value),
+      refresh: vi.fn(),
+    }
+    const scope = effectScope()
+    scope.run(() => useVirtualScrollAnchor({ context, geometry }))
+    try {
+      reads.mockClear()
+      // Scrolling updates metrics.scrollOffset without reading scrollTop back from the DOM.
+      scrollTop = 45
+      metrics.value = { ...metrics.value, scrollOffset: 45 }
+      await settle()
+      expect(reads).not.toHaveBeenCalled()
+      // Growth below the anchored item ('c' at index 2) keeps target offset unchanged -> zero scrollTop reads.
+      geometry.value = createGeometry(['a', 'b', 'c', 'd'], [20, 20, 20, 80])
+      await settle()
+      expect(reads).not.toHaveBeenCalled()
+      expect(writes).not.toHaveBeenCalled()
+      // Growth above the anchored item ('a' at index 0) shifts target offset -> verifies and compensates scrollTop.
+      geometry.value = createGeometry(['a', 'b', 'c', 'd'], [50, 20, 20, 80])
+      await settle()
+      expect(writes).toHaveBeenCalledExactlyOnceWith(75)
+    } finally {
+      scope.stop()
+    }
+  })
 })
