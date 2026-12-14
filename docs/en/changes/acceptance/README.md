@@ -11,17 +11,18 @@ Check the applicable real-world scenarios for each implemented scope. Keep `awai
 
 ## Awaiting acceptance
 
-| Scope                                                       | Next check                                                                    |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Userscript themes](theme-userscript.md)                    | Current installed production bundle and physical input                        |
-| [Windows themes](theme-windows.md)                          | Physical input and real system dialogs                                        |
-| [Android themes](theme-android.md)                          | Broader devices, configurations and longer sessions                           |
-| [Library virtual lists](virtual-library-lists.md)           | Individual consumer check before staging or production activation             |
-| [Catalog virtual lists](virtual-catalog-lists.md)           | Real paging, input and Windows host/child handoff                             |
-| [Desktop plugins](desktop-plugin-delivery.md)               | Interactive native rollback/file dialogs and actual OS installer registration |
-| [Desktop source authentication](desktop-source-gateways.md) | Live declarative gateway and account-bound pagination                         |
-| [Android release](android-release.md)                       | Signed-release transport, physical minimum-device and channel checks          |
-| [Android audio and playback](android-audio.md)              | Ducking, calls, physical routes and broader devices                           |
+| Scope                                                             | Next check                                                                    |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [Userscript themes](theme-userscript.md)                          | Current installed production bundle and physical input                        |
+| [Windows themes](theme-windows.md)                                | Physical input and real system dialogs                                        |
+| [Android themes](theme-android.md)                                | Broader devices, configurations and longer sessions                           |
+| [Library virtual lists](virtual-library-lists.md)                 | Individual consumer check before staging or production activation             |
+| [Catalog virtual lists](virtual-catalog-lists.md)                 | Real paging, input and Windows host/child handoff                             |
+| [Desktop plugins](desktop-plugin-delivery.md)                     | Interactive native rollback/file dialogs and actual OS installer registration |
+| [Desktop source authentication](desktop-source-gateways.md)       | Live declarative gateway and account-bound pagination                         |
+| [Android release](android-release.md)                             | Signed-release transport, physical minimum-device and channel checks          |
+| [Android audio and playback](android-audio.md)                    | Ducking, calls, physical routes and broader devices                           |
+| [Sidebar expand content motion](sidebar-expand-content-motion.md) | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times     |
 
 ## Passed
 
