@@ -8,6 +8,21 @@ import { fileURLToPath } from 'node:url'
 
 import { validatePullRequest, validatePushUpdate } from '../lib/git-flow.mjs'
 
+test('commit guard catches unsupported topic prefixes before push', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'any-music-commit-branch-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  execFileSync('git', ['init', '--initial-branch=feature/policy-fixture'], { cwd })
+  const script = fileURLToPath(new URL('../check-git-flow.mjs', import.meta.url))
+  const check = () => spawnSync(process.execPath, [script, 'commit'], { cwd, encoding: 'utf8' })
+  const valid = check()
+  assert.equal(valid.status, 0, valid.stderr)
+
+  execFileSync('git', ['symbolic-ref', 'HEAD', 'refs/heads/codex/policy-fixture'], { cwd })
+  const invalid = check()
+  assert.equal(invalid.status, 1, invalid.stderr)
+  assert.match(invalid.stderr, /Commit on a feature\/\*, fix\/\*, release\/\* or hotfix\/\* branch/)
+})
+
 test('PR policy validates event metadata and does not ignore merge-like titles', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'any-music-pr-policy-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))

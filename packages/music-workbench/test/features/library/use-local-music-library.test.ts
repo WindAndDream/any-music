@@ -280,7 +280,7 @@ describe('useLocalMusicLibrary favorites', () => {
     scope.stop()
   })
 
-  it('saves only when grouping changes the playlist track order', () => {
+  it('saves changed playlist track order immediately and skips unchanged order', () => {
     const scope = effectScope()
     const library = scope.run(useLocalMusicLibrary)!
     const playlist = library.createPlaylist('顺序测试')
@@ -297,8 +297,9 @@ describe('useLocalMusicLibrary favorites', () => {
 
       const trackIds = original[0]!.trackIds.toReversed()
       library.reorderPlaylistTracks(playlist.id, trackIds)
-      vi.runAllTimers()
       expect(library.playlists.value[0]?.trackIds).toEqual(trackIds)
+      expect(repositoryMock.save.mock.lastCall?.[0].playlists[0]?.trackIds).toEqual(trackIds)
+      vi.runAllTimers()
       expect(repositoryMock.save).toHaveBeenCalledOnce()
     } finally {
       scope.stop()

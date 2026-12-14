@@ -39,6 +39,7 @@ export function checkGraph(metadata) {
     'am-plugin-policy',
     'am-plugin-protocol',
     'am-plugin-runtime',
+    'am-web-service',
     'any-music-tauri',
   ])
   const pureAllowed = new Set([
@@ -74,6 +75,21 @@ export function checkGraph(metadata) {
       if (dep.dep_kinds.some((kind) => kind.kind !== 'dev')) inspectNet(dep.pkg)
   }
   inspectNet(net.id)
+  const service = metadata.packages.find((entry) => entry.name === 'am-web-service')
+  const serviceVisited = new Set()
+  function inspectService(id) {
+    if (serviceVisited.has(id)) return
+    serviceVisited.add(id)
+    const entry = packages.get(id)
+    assert(
+      !/^(?:tauri|any-music-tauri|am-plugin-|keyring|reqwest_cookie_store)/.test(entry.name),
+      `Forbidden Web service dependency: ${entry.name}`,
+    )
+    for (const dep of nodes.get(id).deps) {
+      if (dep.dep_kinds.some((kind) => kind.kind !== 'dev')) inspectService(dep.pkg)
+    }
+  }
+  inspectService(service.id)
   const packageCrate = metadata.packages.find((entry) => entry.name === 'am-plugin-package')
   const packageVisited = new Set()
   function inspectPackage(id) {
@@ -131,7 +147,8 @@ export function inspectWorkspace() {
     ['any-music-tauri'],
   )
   assert(
-    !existsSync(resolve(root, 'apps/tauri/src-tauri/Cargo.lock')),
+    !existsSync(resolve(root, 'apps/tauri/src-tauri/Cargo.lock')) &&
+      !existsSync(resolve(root, 'crates/am-web-service/Cargo.lock')),
     'Only the root Cargo.lock may exist',
   )
   for (const id of metadata.workspace_members) {

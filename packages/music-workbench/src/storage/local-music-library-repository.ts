@@ -24,12 +24,12 @@ import type {
 
 import { readStored, writeStored } from '../runtime/storage'
 
-const STORAGE_KEY = 'local-library:v1'
+export const LOCAL_MUSIC_LIBRARY_STORAGE_KEY = 'local-library:v1'
 
 /** 稳定值仓库负责版本化快照的读写与边界校验，不包含 Vue 状态或运行端实现。 */
 export const localMusicLibraryRepository = {
   load(): LocalMusicLibrarySnapshot {
-    const stored = readStored<unknown>(STORAGE_KEY, undefined)
+    const stored = readStored<unknown>(LOCAL_MUSIC_LIBRARY_STORAGE_KEY, undefined)
     const snapshot = sanitizeLocalMusicLibrarySnapshot(stored)
     // 首次生成本地用户 ID 时立即回写，保证刷新前身份不会漂移。
     if (
@@ -37,13 +37,13 @@ export const localMusicLibraryRepository = {
       stored.schemaVersion !== LOCAL_MUSIC_LIBRARY_SCHEMA_VERSION ||
       !sanitizeUserProfile(stored.profile)
     ) {
-      writeStored(STORAGE_KEY, snapshot)
+      writeStored(LOCAL_MUSIC_LIBRARY_STORAGE_KEY, snapshot)
     }
     return snapshot
   },
 
   save(snapshot: LocalMusicLibrarySnapshot): void {
-    writeStored(STORAGE_KEY, snapshot)
+    writeStored(LOCAL_MUSIC_LIBRARY_STORAGE_KEY, snapshot)
   },
 }
 
@@ -57,6 +57,35 @@ export function sanitizeLocalMusicLibrarySnapshot(input: unknown): LocalMusicLib
   const candidateCustomTracks = readArray(input.customTracks, (value) =>
     sanitizeCustomTrack(value, profile),
   )
+  const { tracks, customTracks } = compileLibraryTracks(rawTracks, candidateCustomTracks)
+  const validTrackIds = new Set(tracks.map((record) => record.track.id))
+  const playlists = readArray(input.playlists, sanitizePlaylist).map((playlist) =>
+    Object.assign({}, playlist, {
+      trackIds: playlist.trackIds.filter((trackId) => validTrackIds.has(trackId)),
+    }),
+  )
+  const settingsInput = isRecord(input.settings) ? input.settings : undefined
+  const settings = {
+    historyLimit: sanitizePlaybackHistoryLimit(settingsInput?.historyLimit),
+  }
+  const history = consolidatePlaybackHistory(
+    sanitizePlaybackHistoryEntries(input.history, validTrackIds),
+  ).slice(0, settings.historyLimit)
+  return {
+    schemaVersion: LOCAL_MUSIC_LIBRARY_SCHEMA_VERSION,
+    profile,
+    settings,
+    tracks,
+    playlists,
+    history,
+    customTracks,
+  }
+}
+
+function compileLibraryTracks(
+  rawTracks: readonly LibraryTrackRecord[],
+  candidateCustomTracks: readonly CustomTrackDefinition[],
+) {
   const trackById = new Map(rawTracks.map((record) => [record.track.id, record]))
   const customById = new Map(
     candidateCustomTracks.map((definition) => [definition.trackId, definition]),
@@ -101,30 +130,124 @@ export function sanitizeLocalMusicLibrarySnapshot(input: unknown): LocalMusicLib
         : record
     })
 
-  const validTrackIds = new Set(tracks.map((record) => record.track.id))
-  const playlists = readArray(input.playlists, sanitizePlaylist).map((playlist) =>
-    Object.assign({}, playlist, {
-      trackIds: playlist.trackIds.filter((trackId) => validTrackIds.has(trackId)),
-    }),
-  )
+  return { tracks, customTracks: compiledCustomTracks }
+}
 
-  const customTracks = compiledCustomTracks
-  const settingsInput = isRecord(input.settings) ? input.settings : undefined
-  const settings = {
-    historyLimit: sanitizePlaybackHistoryLimit(settingsInput?.historyLimit),
+/** Inspect the stored schema before runtime recovery can generate an ID or drop references. */
+export function inspectLocalMusicLibrary(input: unknown) {
+  if (input === undefined) return { status: 'absent', ownership: 'none' } as const
+  if (!isRecord(input) || !Number.isSafeInteger(input.schemaVersion))
+    return { status: 'blocked', issues: { 'invalid-structure': 1 } } as const
+  if (input.schemaVersion !== LOCAL_MUSIC_LIBRARY_SCHEMA_VERSION)
+    return { status: 'blocked', issues: { 'unsupported-schema': 1 } } as const
+
+  const raw = {
+    tracks: input.tracks,
+    playlists: input.playlists,
+    customTracks: input.customTracks,
+    history: input.history,
   }
-  const history = consolidatePlaybackHistory(
-    sanitizePlaybackHistoryEntries(input.history, validTrackIds),
-  ).slice(0, settings.historyLimit)
+  if (
+    !Array.isArray(raw.tracks) ||
+    !Array.isArray(raw.playlists) ||
+    !Array.isArray(raw.customTracks) ||
+    !Array.isArray(raw.history) ||
+    !isRecord(input.settings) ||
+    input.settings.historyLimit !== sanitizePlaybackHistoryLimit(input.settings.historyLimit)
+  )
+    return { status: 'blocked', issues: { 'invalid-structure': 1 } } as const
+
+  const profile = sanitizeUserProfile(input.profile)
+  const ownsLibrary = Boolean(profile && profile.id !== 'local-user:unassigned')
+  const tracks = readArray(raw.tracks, sanitizeTrackRecord).filter(({ track }) =>
+    isStableId(track.id),
+  )
+  const playlists = readArray(raw.playlists, (value) => {
+    if (!isRecord(value) || !Array.isArray(value.trackIds) || !value.trackIds.every(isStableId))
+      return undefined
+    return sanitizePlaylist(value)
+  }).filter(({ id }) => isStableId(id))
+  const customTracks = readArray(raw.customTracks, (value) => {
+    if (!isRecord(value) || !Array.isArray(value.recipe)) return undefined
+    const creator = sanitizeUserProfile(value.creator)
+    const definition = creator && sanitizeCustomTrack(value, creator)
+    return definition?.recipe.length === value.recipe.length &&
+      isStableId(definition.trackId) &&
+      definition.recipe.every(({ sourceTrackId }) => isStableId(sourceTrackId))
+      ? definition
+      : undefined
+  })
+  const history = readArray(raw.history, sanitizeHistoryEntry).filter(
+    ({ id, trackId }) => isStableId(id) && isStableId(trackId),
+  )
+  const counts = {
+    tracks: raw.tracks.length,
+    playlists: raw.playlists.length,
+    customTracks: raw.customTracks.length,
+    history: raw.history.length,
+    playlistTrackReferences: playlists.reduce(
+      (total, playlist) => total + playlist.trackIds.length,
+      0,
+    ),
+  }
+  const storedTracks = new Map(tracks.map(({ track }) => [track.id, track]))
+  const references = [
+    ...playlists.flatMap(({ trackIds }) => trackIds),
+    ...history.map(({ trackId }) => trackId),
+    ...customTracks.flatMap(({ trackId, recipe }) => [
+      trackId,
+      ...recipe.map(({ sourceTrackId }) => sourceTrackId),
+    ]),
+  ]
+  const compiled = compileLibraryTracks(tracks, customTracks)
+  const issues = {
+    'owner-unassigned': Number(!ownsLibrary),
+    'invalid-records':
+      counts.tracks +
+      counts.playlists +
+      counts.customTracks +
+      counts.history -
+      tracks.length -
+      playlists.length -
+      customTracks.length -
+      history.length,
+    'duplicate-identities':
+      tracks.length -
+      storedTracks.size +
+      countDuplicateIds(playlists.map(({ id }) => id)) +
+      countDuplicateIds(customTracks.map(({ trackId }) => trackId)) +
+      countDuplicateIds(history.map(({ id }) => id)),
+    'dangling-track-references': references.filter((id) => !storedTracks.has(id)).length,
+    'invalid-custom-graph':
+      customTracks.length -
+      compiled.customTracks.length +
+      tracks.length -
+      compiled.tracks.length +
+      customTracks.filter(
+        ({ trackId }) =>
+          storedTracks.get(trackId)?.source.mediaKind !== 'custom' && storedTracks.has(trackId),
+      ).length,
+  }
+  const blocked =
+    issues['invalid-records'] ||
+    issues['duplicate-identities'] ||
+    issues['dangling-track-references'] ||
+    issues['invalid-custom-graph']
+  const empty = counts.tracks + counts.playlists + counts.customTracks + counts.history === 0
   return {
-    schemaVersion: LOCAL_MUSIC_LIBRARY_SCHEMA_VERSION,
-    profile,
-    settings,
-    tracks,
-    playlists,
-    history,
-    customTracks,
-  }
+    status: blocked ? 'blocked' : !ownsLibrary ? 'needs-confirmation' : empty ? 'empty' : 'checked',
+    ownership: ownsLibrary ? 'browser-profile' : 'unassigned',
+    counts,
+    issues,
+  } as const
+}
+
+function isStableId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function countDuplicateIds(ids: readonly string[]): number {
+  return ids.length - new Set(ids).size
 }
 
 function sanitizeTrackRecord(input: unknown): LibraryTrackRecord | undefined {
