@@ -7,7 +7,7 @@ runtimeScope: tauri
 
 [English](../../../en/modules/tauri/android-playback.md)
 
-工作台持有播放器，原生适配器报告 Activity 与音频路由状态。真机覆盖见 [Android 音频验收](../../变更/验收/Android音频中断与播放.md)。
+工作台持有播放器，原生适配器报告 Activity 与音频路由状态。真机覆盖见 [Android 音频验收](../../变更/验收/2026/10/Android音频中断与播放.md)。
 
 ## 播放职责
 

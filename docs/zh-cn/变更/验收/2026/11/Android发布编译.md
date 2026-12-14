@@ -16,4 +16,4 @@ status: passed
 - [x] 在 Windows x64 上使用 NDK 30.0.16248370 和 OpenJDK 25.0.3，执行 `pnpm build:mobile:android x86_64 --release` 和 `pnpm build:mobile:android aarch64 --release`，生成未签名的 APK 和 AAB。`pnpm test`、`pnpm check:native`、`pnpm check:rust:msrv` 和 `pnpm check:rust:deny` 均通过。
 - [x] [PR #35 的必需 Android CI](https://github.com/WindAndDream/any-music/actions/runs/46042220899/job/140652552981)通过。[PR #34 更新候选 `da845c9`](https://github.com/WindAndDream/any-music/actions/runs/46043745075)的 arm64 原生 CI 和 arm64、x64 打包任务均通过。[v0.2.0 正式发布](https://github.com/WindAndDream/any-music/releases/tag/v0.2.0)包含两种 ABI 的签名 APK 和 AAB。
 
-2026-11-29 确认编译和打包范围通过验收。签名产物的设备实测与分发渠道检查继续由 [Android 发布验收](../../Android发布.md)记录。
+2026-11-29 确认编译和打包范围通过验收。签名产物的设备实测与分发渠道检查继续由 [Android 发布验收](../10/Android发布.md)记录。

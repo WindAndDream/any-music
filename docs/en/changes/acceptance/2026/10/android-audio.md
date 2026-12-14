@@ -6,13 +6,13 @@ status: awaiting-acceptance
 
 # Android audio and playback acceptance
 
-[中文](../../../zh-cn/变更/验收/Android音频中断与播放.md)
+[中文](../../../../../zh-cn/变更/验收/2026/10/Android音频中断与播放.md)
 
-**Awaiting acceptance.** The [playback contract](../../modules/tauri/android-playback.md) is implemented. Recheck unmeasured ducking, actual calls and physical routes next, when live device inspection is requested. Use the [validation guide](../../guides/android-validation.md#repeating-the-focus-probe).
+**Awaiting acceptance.** The [playback contract](../../../../modules/tauri/android-playback.md) is implemented. Recheck unmeasured ducking, actual calls and physical routes next, when live device inspection is requested. Use the [validation guide](../../../../guides/android-validation.md#repeating-the-focus-probe).
 
 ## Device and scenario matrix
 
-Record the exact signed APK hash, Android API, WebView provider/version, ABI, audio route, media/system volume and OEM audio settings with each run. The current batch is recorded separately from T13 in [2026-10-26 audio evidence](../../../baselines/android-audio/2026-10-26.json), including the preceding day's complete-playback baseline.
+Record the exact signed APK hash, Android API, WebView provider/version, ABI, audio route, media/system volume and OEM audio settings with each run. The current batch is recorded separately from T13 in [2026-10-26 audio evidence](../../../../../baselines/android-audio/2026-10-26.json), including the preceding day's complete-playback baseline.
 
 | Scenario                                     | Required evidence                                                                     | Current scope                                                      |
 | -------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |

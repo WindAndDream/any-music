@@ -58,7 +58,7 @@ Sources: [Cargo workspaces](https://doc.rust-lang.org/cargo/reference/workspaces
 
 ## Application commands and isolation
 
-`src/ipc.rs` is the single registry; build.rs derives explicit AppManifest coverage. `permissions/product.toml` grants product commands only to the exact main WebView. The diagnostic relay binds the actual native caller; only the separate `s03-isolation-probe` example creates fixed sessions. Product, executor and Worker CSPs are separate. `pnpm check:plugin:isolation` is an offline build/test check. Product execution requires [exact target/resource admission](../../changes/acceptance/desktop-plugin-delivery.md); prototype acceptance cannot admit a changed product build.
+`src/ipc.rs` is the single registry; build.rs derives explicit AppManifest coverage. `permissions/product.toml` grants product commands only to the exact main WebView. The diagnostic relay binds the actual native caller; only the separate `s03-isolation-probe` example creates fixed sessions. Product, executor and Worker CSPs are separate. `pnpm check:plugin:isolation` is an offline build/test check. Product execution requires [exact target/resource admission](../../changes/acceptance/2026/12/desktop-plugin-delivery.md); prototype acceptance cannot admit a changed product build.
 
 ## Search responsibilities
 

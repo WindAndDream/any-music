@@ -7,7 +7,7 @@ runtimeScope: tauri
 
 [中文](../../../zh-cn/板块/桌面与移动端/Android播放.md)
 
-The workbench owns playback and the native adapter reports Activity and audio route state. Device coverage is tracked in [Android audio acceptance](../../changes/acceptance/android-audio.md).
+The workbench owns playback and the native adapter reports Activity and audio route state. Device coverage is tracked in [Android audio acceptance](../../changes/acceptance/2026/10/android-audio.md).
 
 ## Playback ownership
 

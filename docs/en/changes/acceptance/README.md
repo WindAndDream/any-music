@@ -7,22 +7,22 @@ runtimeScope: repository
 
 [中文](../../../zh-cn/变更/验收/文档索引.md)
 
-Check the applicable real-world scenarios for each implemented scope. Keep `awaiting-acceptance` records at the root of this directory, and archive `passed` records under `YYYY/MM/` by acceptance month. Each page records its own evidence, open cases and next action. Use [temporary acceptance](../temporary-acceptance/README.md) only after the user's explicit approval of an incomplete scope.
+Check the applicable real-world scenarios for each implemented scope. Store acceptance records under `YYYY/MM/` by month (latest recorded evidence/activity month for `awaiting-acceptance`, or acceptance month for `passed`), keeping only this index at the directory root. Each page records its own evidence, open cases and next action. Use [temporary acceptance](../temporary-acceptance/README.md) only after the user's explicit approval of an incomplete scope.
 
 ## Awaiting acceptance
 
-| Scope                                                             | Next check                                                                    |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Userscript themes](theme-userscript.md)                          | Current installed production bundle and physical input                        |
-| [Windows themes](theme-windows.md)                                | Physical input and real system dialogs                                        |
-| [Android themes](theme-android.md)                                | Broader devices, configurations and longer sessions                           |
-| [Library virtual lists](virtual-library-lists.md)                 | Individual consumer check before staging or production activation             |
-| [Catalog virtual lists](virtual-catalog-lists.md)                 | Real paging, input and Windows host/child handoff                             |
-| [Desktop plugins](desktop-plugin-delivery.md)                     | Interactive native rollback/file dialogs and actual OS installer registration |
-| [Desktop source authentication](desktop-source-gateways.md)       | Live declarative gateway and account-bound pagination                         |
-| [Android release](android-release.md)                             | Signed-release transport, physical minimum-device and channel checks          |
-| [Android audio and playback](android-audio.md)                    | Ducking, calls, physical routes and broader devices                           |
-| [Sidebar expand content motion](sidebar-expand-content-motion.md) | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times     |
+| Scope                                                                     | Next check                                                                    |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [Userscript themes](2026/11/theme-userscript.md)                          | Current installed production bundle and physical input                        |
+| [Windows themes](2026/11/theme-windows.md)                                | Physical input and real system dialogs                                        |
+| [Android themes](2026/10/theme-android.md)                                | Broader devices, configurations and longer sessions                           |
+| [Library virtual lists](2026/11/virtual-library-lists.md)                 | Individual consumer check before staging or production activation             |
+| [Catalog virtual lists](2026/11/virtual-catalog-lists.md)                 | Real paging, input and Windows host/child handoff                             |
+| [Desktop plugins](2026/12/desktop-plugin-delivery.md)                     | Interactive native rollback/file dialogs and actual OS installer registration |
+| [Desktop source authentication](2026/11/desktop-source-gateways.md)       | Live declarative gateway and account-bound pagination                         |
+| [Android release](2026/10/android-release.md)                             | Signed-release transport, physical minimum-device and channel checks          |
+| [Android audio and playback](2026/10/android-audio.md)                    | Ducking, calls, physical routes and broader devices                           |
+| [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md) | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times     |
 
 ## Passed
 

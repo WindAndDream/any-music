@@ -6,7 +6,7 @@ status: awaiting-acceptance
 
 # Smooth bidirectional sidebar content motion and container-query optimization
 
-[中文](../../../zh-cn/变更/验收/侧栏展开内容过渡优化.md)
+[中文](../../../../../zh-cn/变更/验收/2026/12/侧栏展开内容过渡优化.md)
 
 Restore smooth desktop content and card transitions when expanding the sidebar (collapsed -> expanded), while keeping collapse, rapid reversals, and high frame rates without per-frame content reflows or container-query thrashing.
 

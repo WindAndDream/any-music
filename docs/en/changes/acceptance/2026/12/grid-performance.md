@@ -36,7 +36,7 @@ On 2026-12-14, live profiling, targeted fixes and matched BEFORE/AFTER remeasure
 ## Remaining separate scopes
 
 - Residual cost in the 10,000-item stress sweep (`~108,000 px/s`) comes from Blink laying out newly mounted card subtrees each frame plus legitimate scroll-anchor compensation when newly mounted overscan rows above the viewport exceed the static estimate. Residual ~47–59 ms peaks on GM 3 ↔ 4 column crossings come from Shadow DOM CSS Grid relayout and keyed FLIP animation setup.
-- Staging/production activation of individual library virtual-list consumers remains governed by [library virtual-list acceptance](../../virtual-library-lists.md).
+- Staging/production activation of individual library virtual-list consumers remains governed by [library virtual-list acceptance](../11/virtual-library-lists.md).
 - Overall storage write responsiveness remains tracked separately under [non-blocking library persistence](../../../../plans/future/nonblocking-library-persistence.md).
 
 Accepted on 2026-12-14 across installed GM development runtime and isolated Windows Tauri development runtime; earlier reference baselines remain in [2026-11-06 GM](../../../../../baselines/virtual-lists/2026-11-06-c00-revalidation/userscript-review.json), [2026-11-06 native](../../../../../baselines/virtual-lists/2026-11-06-c00-revalidation/native-review.json), [2026-11-06 window ingress](../../../../../baselines/virtual-lists/2026-11-06-c00-window-ingress/native-review.json) and [2026-11-07 O01](../../../../../baselines/virtual-lists/2026-11-07-o01-row-equivalence/verification.json).
