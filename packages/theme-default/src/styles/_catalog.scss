@@ -54,12 +54,6 @@
     accent-color: var(--am-color-accent);
   }
 
-  .catalog-drawers__count {
-    color: var(--am-color-text-secondary);
-    font-size: 10px;
-    white-space: nowrap;
-  }
-
   .catalog-drawers__remove-selected {
     min-height: 30px;
     padding: 0 8px;
@@ -302,10 +296,6 @@
 
     .catalog-drawers__toolbar {
       grid-template-columns: 1fr 1fr;
-    }
-
-    .catalog-drawers__count {
-      white-space: normal;
     }
   }
 
@@ -644,8 +634,7 @@
     margin-inline-start: auto;
   }
 
-  .catalog-operator-launcher__count,
-  .catalog-drawers__count {
+  .catalog-operator-launcher__count {
     min-inline-size: 0;
     color: var(--am-color-text-secondary);
     font-size: var(--am-font-size-xs);
@@ -735,8 +724,7 @@
       margin-inline-start: 0;
     }
 
-    .catalog-operator-launcher__count,
-    .catalog-drawers__count {
+    .catalog-operator-launcher__count {
       overflow: hidden;
       font-size: 10px;
       font-weight: 650;

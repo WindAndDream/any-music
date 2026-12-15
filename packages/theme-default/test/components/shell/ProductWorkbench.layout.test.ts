@@ -210,11 +210,16 @@ describe('Classic shell and current page layout integration', () => {
       expect(queue.background).toBe('var(--am-color-background)')
       const surface = readLayout(collectionSurfaceStyles, ['.listen-queue__surface'], width)
       expect(surface.background).toBe('var(--am-color-surface-subtle)')
-      expect(surface.padding).toBe('var(--am-space-4) var(--am-space-3)')
+      expect(surface.padding).toBe('var(--am-space-2) var(--am-space-3) var(--am-space-4)')
       expect(surface['inline-size']).toBe('100%')
+      expect(
+        readLayout(downloadCollectionStyles, ['.download-collection__surface'], width).padding,
+      ).toBe('var(--am-space-2) var(--am-space-3) var(--am-space-4)')
       const catalogList = readLayout(catalogListStyles, ['.catalog-drawers'], width)
       expect(catalogList['--am-catalog-list-inline-padding']).toBe('var(--am-space-3)')
-      expect(catalogList.padding).toBe('var(--am-space-4) var(--am-catalog-list-inline-padding)')
+      expect(catalogList.padding).toBe(
+        'var(--am-space-2) var(--am-catalog-list-inline-padding) var(--am-space-4)',
+      )
       expect(
         readLayout(sharedStyles, ['.product-view[data-active-view=queue]'], width).padding,
       ).toBe('0')
@@ -333,16 +338,21 @@ describe('Classic shell and current page layout integration', () => {
         position: 'sticky',
         'inset-block-start': '0',
         'z-index': 'var(--am-z-sticky)',
-        'grid-template-areas': "'intro actions' 'states states'",
+        'grid-template-areas': "'session actions' 'states states'",
         'padding-block': 'var(--am-space-4) var(--am-space-2)',
         background: 'var(--am-color-surface-subtle)',
       })
       expect(
+        readLayout(catalogListHeaderStyles, ['.catalog-drawers__header[data-empty=true]'], width)[
+          'grid-template-areas'
+        ],
+      ).toBe("'session actions'")
+      expect(
         readLayout(catalogListStyles, ['.catalog-drawers'], width)['padding-block-start'],
       ).toBe('0')
       expect(
-        readLayout(catalogListHeaderStyles, ['.catalog-drawers__description'], width).display,
-      ).toBe('none')
+        readLayout(catalogListHeaderStyles, ['.catalog-drawers__intro'], width).display,
+      ).toBeUndefined()
     }
     expect(
       readLayout(catalogListHeaderStyles, ['.catalog-drawers__state-options > button'], 390)[
@@ -421,9 +431,7 @@ describe('Classic shell and current page layout integration', () => {
                 : `40px ${contentColumns}`
               : !hasSource
                 ? 'minmax(0, 1fr) auto'
-                : width > 960
-                  ? 'minmax(0, 1fr) minmax(160px, 240px) auto'
-                  : 'minmax(0, 1fr) minmax(0, 180px) auto',
+                : 'minmax(0, 1fr) minmax(0, auto) auto',
           )
         }
       }
@@ -431,6 +439,15 @@ describe('Classic shell and current page layout integration', () => {
         readLayout(topBarStyles, ['.product-top-bar__copy'], width)['text-align'],
       ).toBeUndefined()
       expect(readLayout(topBarStyles, ['.product-top-bar__source'], width).display).toBe('flex')
+      if (!isMobile) {
+        expect(
+          readLayout(
+            topBarStyles,
+            ['.product-top-bar__source :deep(.product-top-bar__source-context)'],
+            width,
+          )['max-inline-size'],
+        ).toBe(width > 960 ? '240px' : '180px')
+      }
     },
   )
 
@@ -453,7 +470,7 @@ describe('Classic shell and current page layout integration', () => {
     expect(layout['grid-template-areas']).toBe("'copy source actions'")
     expect(withoutSource['grid-template-areas']).toBe("'copy actions'")
     if (header <= 720) {
-      expect(layout['grid-template-columns']).toBe('minmax(4em, 1fr) minmax(0, 180px) auto')
+      expect(layout['grid-template-columns']).toBe('minmax(4em, 1fr) minmax(0, auto) auto')
     }
     expect(withoutSource['min-block-size']).toBe(layout['min-block-size'])
     expect(
@@ -468,10 +485,11 @@ describe('Classic shell and current page layout integration', () => {
       readLayout(sharedStyles, ['.tag-management__actions'], width),
       readLayout(downloadCollectionStyles, ['.download-collection__toolbar'], width),
       readLayout(sharedStyles, ['.classic-plugins__toolbar'], width),
+      ...(width > 768
+        ? [readLayout(catalogListHeaderStyles, ['.catalog-drawers__state-toolbar'], width)]
+        : []),
     ]
-    expect(reference['--am-collection-toolbar-inset-start']).toBe(
-      width <= 768 ? '0px' : 'var(--am-space-2)',
-    )
+    expect(reference['--am-collection-toolbar-inset-start']).toBe('var(--am-space-2)')
     for (const toolbar of toolbars) {
       expect(toolbar).toMatchObject({
         'min-block-size': reference['min-block-size'],

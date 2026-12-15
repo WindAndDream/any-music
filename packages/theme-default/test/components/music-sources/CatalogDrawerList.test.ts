@@ -430,7 +430,7 @@ describe('CatalogDrawerList interactions', () => {
     expect(operator.textContent).not.toContain('恢复原名')
     view.unmount()
   })
-  it('keeps the desktop list title with discovery in the header and only collection actions in the operator', async () => {
+  it('omits the desktop list intro while keeping discovery in the header and collection actions in the operator', async () => {
     const view = mountList([], true)
     view.filterOpen.value = false
     view.operatorOpen.value = true
@@ -439,11 +439,9 @@ describe('CatalogDrawerList interactions', () => {
       view.root,
       (node) => node.props.class === 'catalog-drawers__header',
     )
-    expect(
-      findCatalogElement(heading, (node) => node.tag === 'h2')
-        .textContent.replace(/\s+/g, ' ')
-        .trim(),
-    ).toBe('发现 0 个')
+    expect(heading.querySelector('.catalog-drawers__intro')).toBeNull()
+    expect(heading.querySelector('h2')).toBeNull()
+    expect(view.root.textContent).not.toContain('搜索和导入内容会保留在这里')
     expect(view.root.textContent).not.toContain('你的发现')
     const button = findCatalogElement(
       heading,

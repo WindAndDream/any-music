@@ -13,7 +13,6 @@ afterEach(() => vi.unstubAllGlobals())
 it('advances through the grouped download tabs and points left at the end', async () => {
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
   const view = mountCatalogComponent(DownloadCollectionContent, {
-    concurrency: 2,
     mobileLayout: true,
     status: 'all',
     statuses: [

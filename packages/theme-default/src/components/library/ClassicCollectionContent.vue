@@ -44,25 +44,10 @@ defineSlots<{
 const selected = computed(() => new Set(props.state.selectedTrackIds))
 const favoriteIds = computed(() => new Set(props.state.favoriteTrackIds))
 const invalidIds = computed(() => new Set(props.state.invalidTrackIds))
-const intro = computed(() =>
-  props.presentation.arrangement.value === 'platform'
-    ? '勾选音乐源批量操作歌曲，长按平台卡片调整顺序。'
-    : props.presentation.filtered.value
-      ? '长按封面拖动排序，只调整匹配歌曲，未匹配歌曲保留原位。'
-      : props.favorites
-        ? '收藏每一首心动的音乐，长按封面调整顺序。'
-        : props.playlist
-          ? '长按封面调整歌单中的歌曲顺序。'
-          : '把喜欢的音乐排进下一段时光，长按封面调整顺序。',
-)
 </script>
 
 <template>
   <ClassicCollectionSurface
-    :title="title"
-    :total-count="totalCount"
-    :intro="playlist ? undefined : intro"
-    :mobile-layout="mobileLayout"
     :detail="Boolean(playlist || presentation.activePlatform.value)"
     :empty="!presentation.displayedTracks.value.length"
   >

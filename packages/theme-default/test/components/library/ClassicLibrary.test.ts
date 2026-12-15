@@ -1363,9 +1363,8 @@ describe('complete-root classic library contracts', () => {
           create,
         ])
         expect(view.root.querySelectorAll('[placeholder="搜索歌单名称"]')).toHaveLength(0)
-        expect(view.root.querySelectorAll('[data-collection-focus]')).toHaveLength(
-          mobileLayout ? 0 : 1,
-        )
+        expect(view.root.querySelectorAll('[data-collection-focus]')).toHaveLength(0)
+        expect(view.root.textContent).not.toContain('把喜欢的音乐收进自己的歌单')
         if (mobileLayout) {
           const display = view.button('选择歌单展示方式')
           expect(display.parent).toBe(view.button('筛选歌单').parent)

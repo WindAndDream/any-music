@@ -543,18 +543,21 @@ describe('classic catalog complete-root contract', () => {
   })
 
   it.each([false, true])(
-    'keeps the discovery title on desktop and the account in the mobile heading (mobile: %s)',
+    'omits the desktop list intro and keeps the account in the mobile heading (mobile: %s)',
     async (mobileLayout) => {
       const f = mountPage(mobileLayout)
       f.state.activeDrawerId = null
       await nextTick()
-      const heading = findCatalogElement(
-        f.root,
-        (node) => node.props.class === 'catalog-drawers__heading',
-      )
-      expect(heading.textContent.replace(/\s+/g, ' ').trim()).toBe(
-        mobileLayout ? '当前账号' : '发现 1 个',
-      )
+      expect(f.root.querySelector('.catalog-drawers__intro')).toBeNull()
+      if (mobileLayout) {
+        const session = findCatalogElement(
+          f.root,
+          (node) => node.props.class === 'catalog-drawers__session',
+        )
+        expect(session.textContent.replace(/\s+/g, ' ').trim()).toBe('当前账号')
+      } else {
+        expect(f.root.querySelector('.catalog-drawers__session')).toBeNull()
+      }
       expect(f.actions.submit).not.toHaveBeenCalled()
       expect(f.actions.loadMore).not.toHaveBeenCalled()
       f.dispose()

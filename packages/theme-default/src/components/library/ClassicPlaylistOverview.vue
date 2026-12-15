@@ -133,15 +133,7 @@ async function importPlaylist(event: Event) {
 </script>
 
 <template>
-  <ClassicCollectionSurface
-    title="我的歌单"
-    :total-count="state.playlists.length"
-    count-unit="个"
-    intro="把喜欢的音乐收进自己的歌单，长按封面调整顺序。"
-    :mobile-layout="state.mobileLayout"
-    :detail="false"
-    :empty="!collection.visible.value.length"
-  >
+  <ClassicCollectionSurface :detail="false" :empty="!collection.visible.value.length">
     <template #controls>
       <div ref="controls" class="playlist-overview__controls">
         <div
@@ -184,6 +176,7 @@ async function importPlaylist(event: Event) {
       v-if="!collection.visible.value.length"
       icon="playlist"
       :title="state.playlists.length ? '没有匹配的歌单' : '还没有歌单'"
+      focus-title
       >{{
         state.playlists.length
           ? '调整筛选条件，找到想听的歌单。'

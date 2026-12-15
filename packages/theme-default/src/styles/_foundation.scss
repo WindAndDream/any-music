@@ -810,6 +810,7 @@
   }
   .product-top-bar__queue-count {
     display: inline-flex;
+    flex-shrink: 0;
     min-block-size: 32px;
     align-items: baseline;
     gap: var(--am-space-1);

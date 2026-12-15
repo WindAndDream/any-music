@@ -32,26 +32,13 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
 
 <template>
   <header class="catalog-drawers__header" :data-empty="props.totalCount === 0">
-    <div class="catalog-drawers__intro">
-      <div v-if="!props.discoveryInHeader && $slots.session" class="catalog-drawers__session">
-        <slot name="session" />
-      </div>
-      <div class="catalog-drawers__heading">
-        <div v-if="props.discoveryInHeader && $slots.session" class="catalog-drawers__session">
-          <slot name="session" />
-        </div>
-        <h2 v-else>
-          发现
-          <span class="catalog-drawers__count"
-            ><strong>{{ props.totalCount }}</strong> 个</span
-          >
-        </h2>
-      </div>
-      <p class="catalog-drawers__description">
-        搜索和导入内容会保留在这里，查看歌曲后向下滚动即可继续加载。
-      </p>
+    <div v-if="$slots.session" class="catalog-drawers__session">
+      <slot name="session" />
     </div>
-    <div class="catalog-drawers__state-toolbar">
+    <div
+      v-if="props.totalCount > 0 || props.discoveryInHeader || $slots['title-actions']"
+      class="catalog-drawers__state-toolbar"
+    >
       <CatalogOperatorActions
         v-if="props.totalCount > 0"
         class="catalog-drawers__states"
@@ -118,53 +105,14 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
 <style scoped lang="scss">
 @use '../../styles/collection-chrome';
 .catalog-drawers__header {
-  /* 桌面介绍随内容滚出，工具栏独立吸顶；移动端把两行组合为一个吸顶区。 */
+  /* 桌面工具栏独立吸顶；移动端把会话、发现入口与状态行组合为一个吸顶区。 */
   display: contents;
 }
-.catalog-drawers__intro {
-  display: grid;
-  min-inline-size: 0;
-  gap: var(--am-space-1);
-}
-.catalog-drawers__heading,
 .catalog-drawers__session {
   min-inline-size: 0;
 }
-.catalog-drawers__heading h2 {
-  display: flex;
-  min-block-size: 44px;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--am-space-3);
-  margin: 0;
-  color: var(--am-color-text);
-  font-size: var(--am-font-size-md);
-  letter-spacing: -0.025em;
-}
-.catalog-drawers__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--am-space-1);
-  padding: var(--am-space-1) var(--am-space-2);
-  border-radius: var(--am-radius-control);
-  background: var(--am-color-primary-container);
-  color: var(--am-color-primary);
-  font-size: var(--am-font-size-sm);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.catalog-drawers__count strong {
-  font-size: var(--am-font-size-lg);
-  font-weight: 750;
-}
-.catalog-drawers__description {
-  margin: var(--am-space-2) 0 0;
-  color: var(--am-color-text-secondary);
-  font-size: var(--am-font-size-xs);
-  line-height: 1.6;
-}
 .catalog-drawers__state-toolbar {
+  @include collection-chrome.toolbar-divider;
   position: sticky;
   z-index: var(--am-z-sticky);
   inset-block-start: 0;
@@ -175,9 +123,7 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
   min-inline-size: 0;
   margin-inline: calc(-1 * var(--am-catalog-list-inline-padding));
   padding-inline: var(--am-catalog-list-inline-padding);
-  padding-block: var(--am-space-2);
   background: var(--am-color-surface-subtle);
-  border-block-end: 1px solid var(--am-color-border);
 }
 .catalog-drawers__title-actions {
   grid-column: 2;
@@ -240,27 +186,13 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
   outline: var(--am-focus-ring);
   outline-offset: calc(-1 * var(--am-focus-offset));
 }
-@media (min-width: 769px) {
-  .catalog-drawers__header[data-empty='true'] {
-    /* 仅全部列表为空时合并介绍与入口；筛选无匹配仍保留完整状态工具栏。 */
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--am-space-3);
-    padding-block: var(--am-space-2);
-    border-block-end: 1px solid var(--am-color-border);
-  }
-  .catalog-drawers__header[data-empty='true'] .catalog-drawers__state-toolbar {
-    display: contents;
-  }
-}
 @media (max-width: 768px) {
   .catalog-drawers__header {
     position: sticky;
     z-index: var(--am-z-sticky);
     inset-block-start: 0;
     display: grid;
-    grid-template-areas: 'intro actions' 'states states';
+    grid-template-areas: 'session actions' 'states states';
     /* 账号按内容收紧；发现入口使用余量，长名称时可退回原有的 80px。 */
     grid-template-columns: minmax(0, max-content) minmax(80px, 1fr);
     align-items: center;
@@ -272,11 +204,11 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
     border-block-end: 1px solid var(--am-color-border);
     background: var(--am-color-surface-subtle);
   }
-  .catalog-drawers__intro {
-    grid-area: intro;
+  .catalog-drawers__header[data-empty='true'] {
+    grid-template-areas: 'session actions';
   }
-  .catalog-drawers__description {
-    display: none;
+  .catalog-drawers__session {
+    grid-area: session;
   }
   .catalog-drawers__state-toolbar {
     display: contents;

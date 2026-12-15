@@ -19,7 +19,6 @@ import ClassicPageOverlays from '../overlays/ClassicPageOverlays.vue'
 import ClassicPluginCard from './ClassicPluginCard.vue'
 import PluginFilters from './PluginFilters.vue'
 import PluginOperator from './PluginOperator.vue'
-import PluginSummary from './PluginSummary.vue'
 
 const props = defineProps<{ feature: UiThemeFeatureMap['plugins']; mobileLayout?: boolean }>()
 const {
@@ -96,17 +95,7 @@ function manageDetails(): void {
     aria-label="插件中心"
   >
     <ClassicFeatureStatus :availability="feature.availability" :status="feature.status" />
-    <ClassicCollectionSurface
-      title="插件中心"
-      :total-count="counts.all"
-      count-unit="个"
-      :mobile-layout="!!mobileLayout"
-      :detail="false"
-      :empty="!visible.length"
-    >
-      <template #count>
-        <PluginSummary :items="feature.state.items" />
-      </template>
+    <ClassicCollectionSurface :detail="false" :empty="!visible.length">
       <template #controls>
         <div class="classic-plugins__toolbar">
           <CatalogOperatorActions
