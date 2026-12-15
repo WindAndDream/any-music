@@ -11,18 +11,19 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 
 ## Awaiting acceptance
 
-| Scope                                                                     | Next check                                                                    |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Userscript themes](2026/11/theme-userscript.md)                          | Current installed production bundle and physical input                        |
-| [Windows themes](2026/11/theme-windows.md)                                | Physical input and real system dialogs                                        |
-| [Android themes](2026/10/theme-android.md)                                | Broader devices, configurations and longer sessions                           |
-| [Library virtual lists](2026/11/virtual-library-lists.md)                 | Individual consumer check before staging or production activation             |
-| [Catalog virtual lists](2026/11/virtual-catalog-lists.md)                 | Real paging, input and Windows host/child handoff                             |
-| [Desktop plugins](2026/12/desktop-plugin-delivery.md)                     | Interactive native rollback/file dialogs and actual OS installer registration |
-| [Desktop source authentication](2026/11/desktop-source-gateways.md)       | Live declarative gateway and account-bound pagination                         |
-| [Android release](2026/10/android-release.md)                             | Signed-release transport, physical minimum-device and channel checks          |
-| [Android audio and playback](2026/10/android-audio.md)                    | Ducking, calls, physical routes and broader devices                           |
-| [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md) | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times     |
+| Scope                                                                       | Next check                                                                        |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Userscript themes](2026/11/theme-userscript.md)                            | Current installed production bundle and physical input                            |
+| [Windows themes](2026/11/theme-windows.md)                                  | Physical input and real system dialogs                                            |
+| [Android themes](2026/10/theme-android.md)                                  | Broader devices, configurations and longer sessions                               |
+| [Library virtual lists](2026/11/virtual-library-lists.md)                   | Individual consumer check before staging or production activation                 |
+| [Catalog virtual lists](2026/11/virtual-catalog-lists.md)                   | Real paging, input and Windows host/child handoff                                 |
+| [Desktop plugins](2026/12/desktop-plugin-delivery.md)                       | Interactive native rollback/file dialogs and actual OS installer registration     |
+| [Desktop source authentication](2026/11/desktop-source-gateways.md)         | Live declarative gateway and account-bound pagination                             |
+| [Android release](2026/10/android-release.md)                               | Signed-release transport, physical minimum-device and channel checks              |
+| [Android audio and playback](2026/10/android-audio.md)                      | Ducking, calls, physical routes and broader devices                               |
+| [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md)   | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times         |
+| [Sidebar collapse content flash](2026/12/sidebar-collapse-content-flash.md) | Live Tauri/Userscript collapse stability across scrolled and top-of-list sections |
 
 ## Passed
 
