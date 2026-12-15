@@ -629,4 +629,64 @@ describe('measured virtual list (injected geometry; no browser layout)', () => {
       scope.stop()
     }
   })
+
+  it('commits native ResizeObserver borderBoxSize directly without forcing getBoundingClientRect and ignores sub-pixel DPR noise', async () => {
+    const env = createResizeEnvironment()
+    class FakeResizeObserverEntry {
+      get borderBoxSize() {
+        return []
+      }
+    }
+    Object.assign(env.view, { ResizeObserverEntry: FakeResizeObserverEntry })
+    const root = new VirtualElement(env.document)
+    const list = new VirtualElement(env.document)
+    root.clientHeight = 100
+    root.scrollTop = 0
+    const layoutGeneration = shallowRef('cols:3')
+    const scope = effectScope()
+    const context = scope.run(() =>
+      useVirtualScrollContext({
+        scrollElement: root.asElement(),
+        listElement: list.asElement(),
+      }),
+    )!
+    const measurements = scope.run(() =>
+      useVirtualItemMeasurements({
+        context,
+        layoutGeneration,
+        onBeforeWidthChange: (width) => {
+          if (width >= 1200) layoutGeneration.value = 'cols:4'
+        },
+        getContentGeneration: () => 'v1',
+      }),
+    )!
+    try {
+      await settle()
+      const cell = new VirtualElement(env.document)
+      cell.rect.height = 186.29
+      const release = measurements.observeItem(0, cell.asElement())
+      await settle()
+      // Native borderBoxSize observer waits for ResizeObserver instead of forcing a DOM read.
+      expect(cell.getBoundingClientRect).not.toHaveBeenCalled()
+      env.observers[0]!.notify([cell.asElement()], new Map([[cell.asElement(), 186.285]]))
+      await settle()
+      expect(measurements.getHeight(0)).toBe(186.285)
+      expect(cell.getBoundingClientRect).not.toHaveBeenCalled()
+      const revAfterDirect = measurements.revision.value
+      // Sub-pixel DPR rounding drift (<= 0.05px) does not trigger another measurement or publish.
+      env.observers[0]!.notify([cell.asElement()], new Map([[cell.asElement(), 186.3]]))
+      await settle()
+      expect(measurements.revision.value).toBe(revAfterDirect)
+      expect(cell.getBoundingClientRect).not.toHaveBeenCalled()
+      // Crossing a column breakpoint via onBeforeWidthChange clears once instead of measuring stale columns.
+      list.rect.width = 1256
+      env.observers[0]!.notify([list.asElement()])
+      expect(layoutGeneration.value).toBe('cols:4')
+      expect(measurements.getHeight(0)).toBeUndefined()
+      expect(cell.getBoundingClientRect).not.toHaveBeenCalled()
+      release()
+    } finally {
+      scope.stop()
+    }
+  })
 })

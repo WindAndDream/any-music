@@ -92,14 +92,21 @@ async function waitFor(test, attempts = 150) {
   }
   throw Error('Live acceptance timeout')
 }
+const deepQuery = (selector) =>
+  `((s)=>{const q=(r)=>{const f=r.querySelector(s);if(f)return f;for(const e of r.querySelectorAll('*'))if(e.shadowRoot){const n=q(e.shadowRoot);if(n)return n}return null};return q(document)})(${JSON.stringify(selector)})`
+const deepQueryAll = (selector) =>
+  `((s)=>{const out=[];const q=(r)=>{out.push(...r.querySelectorAll(s));for(const e of r.querySelectorAll('*'))if(e.shadowRoot)q(e.shadowRoot)};q(document);return out})(${JSON.stringify(selector)})`
+const deepText = `(()=>{const out=[];const q=(r)=>{for(const n of r.childNodes){if(n.nodeType===3)out.push(n.textContent||'');else if(n.nodeType===1){if(n.tagName==='STYLE'||n.tagName==='SCRIPT')continue;if(n.shadowRoot)q(n.shadowRoot);q(n)}}};q(document.body);return out.join(' ')})()`
 try {
   main = await connectWebview(24320)
   await waitFor(() => existsSync(control))
-  await waitFor(() => main.evaluate("document.body.innerText.includes('跨来源音乐工作台')"))
-  await main.evaluate(
-    `Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('插件中心')).click()`,
+  await waitFor(() => main.evaluate(`${deepText}.includes('跨来源音乐工作台')`))
+  await main.evaluate(`${deepQuery('[data-am-focus-key="navigation:plugins"]')}.click()`)
+  await waitFor(() =>
+    main.evaluate(`!!${deepQuery('button.classic-plugins__import:not(:disabled)')}`),
   )
-  await waitFor(() => main.evaluate(`!!document.querySelector('.am-native-plugins')`))
+  await main.evaluate(`${deepQuery('button.classic-plugins__import')}.click()`)
+  await waitFor(() => main.evaluate(`!!${deepQuery('.am-native-plugins')}`))
   checks.actualProductUi = true
   assert.equal((await states()).length, 0)
   const installed = []
@@ -117,34 +124,32 @@ try {
   checks.fourInstalledTemplates = true
   checks.sameVmNamedBridge = true
   await main.evaluate(
-    `Array.from(document.querySelectorAll('.am-native-plugins button')).find(button=>button.textContent==='刷新授权状态').click()`,
+    `${deepQueryAll('.am-native-plugins button')}.find(button=>button.textContent.trim()==='刷新授权状态').click()`,
   )
   await delay(200)
-  await main.evaluate(`document.querySelector('[data-am-focus-key="navigation:catalog"]').click()`)
-  await main.evaluate(`document.querySelector('button.music-source-picker-button').click()`)
+  await main.evaluate(`${deepQuery('button[aria-label="关闭"]')}.click()`)
+  await waitFor(() => main.evaluate(`!${deepQuery('.am-native-plugins')}`))
+  await main.evaluate(`${deepQuery('[data-am-focus-key="navigation:catalog"]')}.click()`)
+  await main.evaluate(`${deepQuery('button.music-source-picker-button')}.click()`)
   await waitFor(() =>
     main.evaluate(
-      `Array.from(document.querySelectorAll('.music-source-picker__option')).some(button=>button.textContent.includes('org.example.source-code'))`,
+      `${deepQueryAll('.music-source-picker__option')}.some(button=>button.textContent.includes('org.example.source-code'))`,
     ),
   )
   await main.evaluate(
-    `Array.from(document.querySelectorAll('.music-source-picker__option')).find(button=>button.textContent.includes('org.example.source-code')).click()`,
+    `${deepQueryAll('.music-source-picker__option')}.find(button=>button.textContent.includes('org.example.source-code')).click()`,
   )
+  await main.evaluate(`${deepQuery('button.catalog-drawers__discover')}.click()`)
+  await waitFor(() => main.evaluate(`!!${deepQuery('#am-source-search')}`))
   await main.evaluate(
-    `Array.from(document.querySelectorAll('button')).find(button=>button.textContent.trim()==='搜索音乐').click()`,
+    `const input=${deepQuery('#am-source-search')};input.value='live';input.dispatchEvent(new Event('input',{bubbles:true}));true`,
   )
-  await waitFor(() => main.evaluate(`!!document.querySelector('#am-source-search')`))
-  await main.evaluate(
-    `const input=document.querySelector('#am-source-search');input.value='live';input.dispatchEvent(new Event('input',{bubbles:true}));true`,
-  )
-  await main.evaluate(`document.querySelector('#am-source-search').closest('form').requestSubmit()`)
-  await waitFor(() =>
-    main.evaluate(`!!document.querySelector('.catalog-card[data-status="ready"]')`),
-  )
-  await main.evaluate(`document.querySelector('.catalog-card__view').click()`)
-  await waitFor(() => main.evaluate(`document.body.innerText.includes('Live concert')`))
+  await main.evaluate(`${deepQuery('#am-source-search')}.closest('form').requestSubmit()`)
+  await waitFor(() => main.evaluate(`!!${deepQuery('.catalog-card[data-status="ready"]')}`))
+  await main.evaluate(`${deepQuery('.catalog-card__view')}.click()`)
+  await waitFor(() => main.evaluate(`${deepText}.includes('Live concert')`))
   checks.nativeSourceContributionSearchInWorkbench = true
-  await main.evaluate(`document.querySelector('[data-am-focus-key="navigation:plugins"]').click()`)
+  await main.evaluate(`${deepQuery('[data-am-focus-key="navigation:plugins"]')}.click()`)
   if (process.argv.includes('--dialogs')) {
     const exported = await command(installed[3], {
       items: [{ id: 'synthetic', title: 'S15 synthetic export' }],
@@ -202,16 +207,41 @@ try {
     (await command(updated, { query: 'studio' })).value.items[0].title,
     'Studio recording',
   )
-  await invoke('plugin_package_rollback', { installId: updated.installId })
-  const rolled = (await states()).find((s) => s.installId === updated.installId)
-  assert.equal(rolled.enabled, false)
-  assert(rolled.permissionEpoch > updated.permissionEpoch)
-  await assert.rejects(command(rolled, { query: 'live' }))
-  const confirmed = await install(join(consumer, 'source-code.amplugin'), true)
-  assert.equal((await command(confirmed, { query: 'live' })).value.items[0].title, 'Live concert')
-  checks.updatePairedRollbackAndFreshConsent = true
-  await invoke('plugin_authority_revoke', { installId: confirmed.installId })
-  await assert.rejects(command(confirmed, { query: 'live' }))
+  assert.equal(updated.canRollback, true)
+  if (process.argv.includes('--dialogs')) {
+    console.log(
+      'S15_NATIVE_DIALOG ' +
+        JSON.stringify({ method: 'plugin_package_rollback', installId: updated.installId }),
+    )
+    await main.evaluate(
+      `globalThis.s15DialogResult=null;__TAURI_INTERNALS__.invoke('plugin_package_rollback',${JSON.stringify({ installId: updated.installId })}).then(()=>s15DialogResult={ok:true},error=>s15DialogResult={ok:false,error:String(error)});true`,
+    )
+    let rollbackResult
+    for (let attempt = 0; attempt < 1800; attempt++) {
+      rollbackResult = await main.evaluate('s15DialogResult')
+      if (rollbackResult) break
+      await delay(100)
+    }
+    assert(rollbackResult?.ok, `Native rollback dialog must complete: ${rollbackResult?.error}`)
+    const rolled = (await states()).find((s) => s.installId === updated.installId)
+    assert.equal(rolled.enabled, false)
+    assert(rolled.permissionEpoch > updated.permissionEpoch)
+    await assert.rejects(command(rolled, { query: 'live' }))
+    const confirmed = await install(join(consumer, 'source-code.amplugin'), true)
+    assert.equal((await command(confirmed, { query: 'live' })).value.items[0].title, 'Live concert')
+    checks.updatePairedRollbackAndFreshConsent = true
+    await invoke('plugin_authority_revoke', { installId: confirmed.installId })
+    await assert.rejects(command(confirmed, { query: 'live' }))
+  } else {
+    checks.updateAndRollbackCandidateRetained = true
+    await invoke('plugin_authority_revoke', { installId: updated.installId })
+    await assert.rejects(command(updated, { query: 'studio' }))
+    const restored = await install(join(consumer, 'source-code.amplugin'), true)
+    assert.equal((await command(restored, { query: 'live' })).value.items[0].title, 'Live concert')
+    await invoke('plugin_authority_revoke', { installId: restored.installId })
+    await assert.rejects(command(restored, { query: 'live' }))
+    checks.updateRevokeAndFreshConsentRestore = true
+  }
   checks.revocationBlocksExecution = true
   const host = JSON.parse(readFileSync(control))
   // The same packed CLI drives the real owner-ACL pipe, immutable preview and native install.
@@ -297,10 +327,7 @@ try {
   }
 } catch (error) {
   if (main)
-    writeFileSync(
-      join(evidence, 'failure.txt'),
-      await main.evaluate('document.body.innerText').catch(() => ''),
-    )
+    writeFileSync(join(evidence, 'failure.txt'), await main.evaluate(deepText).catch(() => ''))
   throw error
 } finally {
   dev?.kill()

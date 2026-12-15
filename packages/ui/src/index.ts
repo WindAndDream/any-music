@@ -98,6 +98,11 @@ export { provideCatalogFilterHistory } from './composables/music-sources/use-cat
 export { useCatalogFilterHistory } from './composables/music-sources/use-catalog-filter-history'
 export { useFilterDraft } from './composables/filters/use-filter-draft'
 export { useElementBlockSize } from './composables/use-element-block-size'
+export { useSidebarGridMotion } from './composables/use-sidebar-grid-motion'
+export type {
+  SidebarGridMotionOptions,
+  SidebarTransitionState,
+} from './composables/use-sidebar-grid-motion'
 export { useAnimatedScrollToTop } from './composables/use-animated-scroll-to-top'
 export type {
   CatalogFilterHistoryDimension,

@@ -46,7 +46,7 @@ export function useVirtualGridCssLayout(options: {
   layoutGeneration?: MaybeRefOrGetter<string | number>
 }) {
   const layout = shallowRef<VirtualGridCssLayout>({ columns: 1, columnGap: 0, rowGap: 0 })
-  let refresh: (() => void) | undefined
+  let refresh: ((force?: boolean) => void) | undefined
   watch(
     () => toValue(options.element),
     (element, _previous, onCleanup) => {
@@ -55,17 +55,21 @@ export function useVirtualGridCssLayout(options: {
       const view = element.ownerDocument.defaultView
       if (!view) return
       let active = true
-      const read = () => {
-        if (
-          !active ||
-          !element.isConnected ||
-          toValue(options.element) !== element ||
-          toValue(options.width) <= 0
-        )
+      let lastWidth: number | undefined
+      let lastGeneration: string | number | undefined
+      let hasRead = false
+      const read = (force = false) => {
+        const width = toValue(options.width)
+        const generation = toValue(options.layoutGeneration)
+        if (!active || !element.isConnected || toValue(options.element) !== element || width <= 0)
           return
+        if (!force && hasRead && width === lastWidth && generation === lastGeneration) return
         if (element.getBoundingClientRect().width <= 0) return
         const next = readVirtualGridCssLayout(view.getComputedStyle(element))
         if (!next) return
+        hasRead = true
+        lastWidth = width
+        lastGeneration = generation
         const current = layout.value
         if (
           current.columns !== next.columns ||
@@ -74,11 +78,12 @@ export function useVirtualGridCssLayout(options: {
         )
           layout.value = next
       }
+      const handleResize = () => read(true)
       refresh = read
-      view.addEventListener('resize', read)
+      view.addEventListener('resize', handleResize)
       onCleanup(() => {
         active = false
-        view.removeEventListener('resize', read)
+        view.removeEventListener('resize', handleResize)
         refresh = undefined
       })
     },
@@ -92,8 +97,8 @@ export function useVirtualGridCssLayout(options: {
       () => toValue(options.width),
       () => toValue(options.layoutGeneration),
     ],
-    () => refresh?.(),
+    () => refresh?.(false),
     { immediate: true, flush: 'post' },
   )
-  return { layout: computed(() => layout.value), refresh: () => refresh?.() }
+  return { layout: computed(() => layout.value), refresh: () => refresh?.(true) }
 }

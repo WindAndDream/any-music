@@ -7,13 +7,13 @@ runtimeScope: repository
 
 [中文](../../zh-cn/板块/Web工作台.md)
 
-`apps/web` mounts the shared embedded workbench with the complete Classic theme. It ships two distinct two-second synthetic WAV tracks. In Classic, open **发现**, search for **同源测试**, and choose **查看歌曲** to play the results. Create a local playlist in **我的歌单**, then use each track’s **操作** menu to add it. Open the playlist to rename it under **歌单信息**, reorder tracks using their covers, or remove selected tracks through **操作器**. [Local playlist editing verification](../changes/acceptance/web-classic-local-playlist-editing.md).
+`apps/web` mounts the shared embedded workbench with the complete Classic theme. It ships two distinct two-second synthetic WAV tracks. In Classic, open **发现**, search for **同源测试**, and choose **查看歌曲** to play the results. Create a local playlist in **我的歌单**, then use each track’s **操作** menu to add it. Open the playlist to rename it under **歌单信息**, reorder tracks using their covers, or remove selected tracks through **操作器**. [Local playlist editing verification](../changes/acceptance/2026/12/web-classic-local-playlist-editing.md).
 
 The Web adapter writes stable workbench values to the current origin’s `localStorage` under `any-music:web:`. Reloading the same origin restores the saved playlists. A quota failure surfaces `storage-write-failed` (`AM-5002`) through Classic. The workbench retains the edit in the running page for retry, and a reload uses the last successful save.
 
 The test source resolves each stable track identity to its bundled URL on demand. The shared audio element tries native playback first. The fallback HTTP port permits GET for those exact assets with bounded byte reads, cancellation and redirect rejection. Web uses `externalPlugins: none`. Its source is local to the build and requires no account.
 
-Run `pnpm build:web` and serve `apps/web/dist` from one HTTP(S) origin, including its `assets` directory. Relative build URLs allow a subpath deployment. See the [change record](../changes/acceptance/web-first-workbench-flow.md) for verification.
+Run `pnpm build:web` and serve `apps/web/dist` from one HTTP(S) origin, including its `assets` directory. Relative build URLs allow a subpath deployment. See the [change record](../changes/acceptance/2026/12/web-first-workbench-flow.md) for verification.
 
 ## Run locally with SQLite
 
@@ -39,7 +39,7 @@ The configured issuer supplies short-lived RS256 access JWTs with `typ: at+jwt`,
 2. Deploy the `pnpm build:web` output as static files on an HTTPS origin. On that origin, forward `api/v1/playlists` under the same static prefix to upstream `/api/v1/playlists`. Preserve the HTTP method, bearer header and request body. For example, a page at `/music/remote.html` calls `/music/api/v1/playlists`. Keep authorization headers and request bodies out of proxy logs. Use a loopback address for direct local testing.
 3. Provision bindings before startup. Multiple verified subjects may share an owner only when the operator gives them the same local user ID. To revoke a binding or rotate the verification key, update the configuration and restart the service. Keep a single service instance over its persistent database for this slice.
 
-Before deploying, build both artifacts and run `pnpm check:web:deployment` from the repository root with OpenSSL on `PATH`. This check starts the release executable behind a temporary loopback HTTPS origin and uses generated identities and a temporary SQLite database. [Smoke check results](../changes/acceptance/web-https-smoke.md).
+Before deploying, build both artifacts and run `pnpm check:web:deployment` from the repository root with OpenSSL on `PATH`. This check starts the release executable behind a temporary loopback HTTPS origin and uses generated identities and a temporary SQLite database. [Smoke check results](../changes/acceptance/2026/12/web-https-smoke.md).
 
 | Environment variable          | Value                                                                                                                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,4 +50,4 @@ Before deploying, build both artifacts and run `pnpm check:web:deployment` from 
 | `AM_WEB_DATABASE_FILE`        | File in the service-owned persistent directory                                                                                                                                    |
 | `AM_WEB_BIND`, `AM_WEB_PORT`  | Listener address and port, default `127.0.0.1:8787`                                                                                                                               |
 
-The remote page needs `playlists:read` to connect. An API client with only `playlists:create` can create a playlist without reading the collection. Provider sign-in and account provisioning are operator-managed for this slice. See the [remote playlist acceptance record](../changes/acceptance/web-host-playlists.md).
+The remote page needs `playlists:read` to connect. An API client with only `playlists:create` can create a playlist without reading the collection. Provider sign-in and account provisioning are operator-managed for this slice. See the [remote playlist acceptance record](../changes/acceptance/2026/12/web-host-playlists.md).

@@ -41,6 +41,7 @@ const trackListStyles = compileSfcStyles('music-sources/TrackCardGrid')
 const collectionSurfaceStyles = compileSfcStyles('library/ClassicCollectionSurface')
 const queueRowStyles = compileSfcStyles('music-sources/QueueTrackRow')
 const downloadRowStyles = compileSfcStyles('downloads/DownloadTrackRow')
+const historyContentStyles = compileSfcStyles('library/ClassicHistoryContent')
 const downloadCollectionStyles = compileSfcStyles('downloads/DownloadCollectionContent')
 const playlistTileStyles = compileSfcStyles('library/ClassicPlaylistTile')
 const playlistOverviewStyles = compileSfcStyles('library/ClassicPlaylistOverview')
@@ -560,39 +561,79 @@ describe('Classic shell and current page layout integration', () => {
     ).toBe('auto 140px')
   })
 
-  it('reserves room before expansion and reveals the wider content during desktop collapse', () => {
+  it('uses an unclipped expand padding-box and rail-anchored collapse slide on desktop toggles', () => {
     const railMotion = '.music-app-shell--sidebar-transition'
-    const preparing = '.music-app-shell--preparing-sidebar-expansion'
     const content = '.music-app-shell__content'
-    const movingContent = `${railMotion} > ${content}`
+    const expandingContent = `${railMotion} > ${content}`
+    const rightExpandingContent = `${railMotion}[data-sidebar-side='right'] > ${content}`
     const railCollapse = `${railMotion}.music-app-shell--sidebar-collapsed`
     const collapsingContent = `${railCollapse} > ${content}`
-    const rightRailContent = `${railMotion}[data-sidebar-side='right'] > ${content}`
     const rightCollapsingContent = `${railCollapse}[data-sidebar-side='right'] > ${content}`
 
-    expect(readLayout(shellStyles, [preparing], 1384)['--am-size-sidebar']).toBe(
-      'var(--am-size-sidebar-collapsed)',
+    expect(readLayout(shellStyles, ['.music-app-shell__sidebar'], 1384).contain).toBe(
+      'layout style paint',
     )
     expect(readLayout(shellStyles, [railMotion], 1384).overflow).toBe('clip')
-    expect(readLayout(shellStyles, [content, movingContent], 1384)).toMatchObject({
-      'inline-size': 'calc(100cqi - var(--am-size-sidebar-expanded))',
+    const railDelta =
+      /^calc\(\s*var\(--am-size-sidebar-expanded\) - var\(--am-size-sidebar-collapsed\)\s*\)$/
+    expect(readLayout(shellStyles, [content, expandingContent], 1384)).toMatchObject({
+      'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'end',
+      'box-sizing': 'border-box',
+      '--am-shell-expand-inset-start': expect.stringMatching(railDelta),
+      'padding-inline-start': 'var(--am-shell-expand-inset-start)',
     })
-    expect(readLayout(shellStyles, [movingContent, collapsingContent], 1384)).toMatchObject({
+    expect(
+      readLayout(shellStyles, [content, expandingContent, rightExpandingContent], 1384),
+    ).toMatchObject({
+      'justify-self': 'start',
+      '--am-shell-expand-inset-end': expect.stringMatching(railDelta),
+      'padding-inline-start': '0',
+      'padding-inline-end': 'var(--am-shell-expand-inset-end)',
+    })
+    expect(
+      readLayout(shellStyles, [content, expandingContent, collapsingContent], 1384),
+    ).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'start',
+      'padding-inline': '0',
       'will-change': 'transform',
     })
-    expect(readLayout(shellStyles, [movingContent, rightRailContent], 1384)['justify-self']).toBe(
-      'start',
+    expect(
+      readLayout(
+        shellStyles,
+        [content, expandingContent, collapsingContent, rightCollapsingContent],
+        1384,
+      )['justify-self'],
+    ).toBe('end')
+    expect(readLayout(shellStyles, [content, expandingContent], 768)['inline-size']).toBeUndefined()
+    expect(
+      readLayout(shellStyles, [content, expandingContent], 1384, 1384, true)['inline-size'],
+    ).toBeUndefined()
+  })
+
+  it('avoids duplicate inline-size containers inside virtual grid cells and keeps plugin cards contained', () => {
+    expect(readLayout(queueRowStyles, ['.queue-track'], 1384).container).toBe(
+      'am-track-card / inline-size',
     )
     expect(
-      readLayout(shellStyles, [collapsingContent, rightCollapsingContent], 1384)['justify-self'],
-    ).toBe('end')
-    expect(readLayout(shellStyles, [content, movingContent], 768)['inline-size']).toBeUndefined()
+      readLayout(queueRowStyles, ['.queue-track', '.queue-track--virtual'], 1384).container,
+    ).toBe('none')
+    expect(readLayout(downloadRowStyles, ['.download-track'], 1384).container).toBe(
+      'am-track-card / inline-size',
+    )
     expect(
-      readLayout(shellStyles, [content, movingContent], 1384, 1384, true)['inline-size'],
-    ).toBeUndefined()
+      readLayout(downloadRowStyles, ['.download-track', '.download-track--virtual'], 1384)
+        .container,
+    ).toBe('none')
+    expect(readLayout(historyContentStyles, ['.history-record'], 1384).container).toBe(
+      'am-track-card / inline-size',
+    )
+    expect(
+      readLayout(historyContentStyles, ['.history-record', '.history-record--virtual'], 1384)
+        .container,
+    ).toBe('none')
+    expect(readLayout(sharedStyles, ['.classic-plugin-card'], 1384).contain).toBe('layout style')
   })
 
   it.each([

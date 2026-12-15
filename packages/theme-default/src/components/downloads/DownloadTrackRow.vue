@@ -46,7 +46,7 @@ const reorderStyle = computed(() =>
   <div
     class="download-track list__cell"
     :data-am-continuity-item="entry.item.id"
-    :class="{ 'download-track--dragging': dragging }"
+    :class="{ 'download-track--dragging': dragging, 'download-track--virtual': virtualPlacement }"
     :data-status="entry.state"
     :data-queue-drop-kind="reorderable && !virtualPlacement ? 'track' : undefined"
     :data-queue-drop-id="reorderable && !virtualPlacement ? entry.item.id : undefined"
@@ -154,6 +154,10 @@ const reorderStyle = computed(() =>
   display: grid;
   min-inline-size: 0;
   position: relative;
+}
+/* VirtualGridCell already owns the am-track-card inline-size container; avoid double containment. */
+.download-track--virtual {
+  container: none;
 }
 .download-track__surface {
   display: grid;

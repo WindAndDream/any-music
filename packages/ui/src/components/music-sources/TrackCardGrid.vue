@@ -2,7 +2,7 @@
 import { useTemplateRef } from 'vue'
 
 import { useGridMoveTransition } from '../../composables/music-sources/use-grid-move-transition'
-import { useSidebarCollapseGridMotion } from '../../composables/use-sidebar-collapse-grid-motion'
+import { useSidebarGridMotion } from '../../composables/use-sidebar-grid-motion'
 import type {
   CatalogTrackDisplayMode,
   MobileTrackColumns,
@@ -21,7 +21,7 @@ const props = defineProps<{
 }>()
 defineSlots<{ default(): unknown }>()
 const items = useTemplateRef<HTMLElement>('items')
-useSidebarCollapseGridMotion({ element: items })
+useSidebarGridMotion({ element: items })
 useGridMoveTransition({
   element: items,
   itemKeys: () => props.itemKeys ?? [],

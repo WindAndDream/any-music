@@ -57,6 +57,7 @@ function isScrollKey(event: Event) {
 export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
   const anchor = shallowRef<VirtualScrollAnchor | undefined>()
   const pending = shallowRef(false)
+  const pendingTicket = shallowRef(0)
   let baseline: CapturedAnchor | undefined
   let generation = 0
   let disposed = false
@@ -74,8 +75,8 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     geometry: VirtualScrollAnchorGeometry,
     root: HTMLElement,
     origin: number,
+    scrollOffset = root.scrollTop,
   ): CapturedAnchor | undefined {
-    const scrollOffset = root.scrollTop
     const localOffset = scrollOffset - origin
     // Before/after this surface, preserve the caller's surrounding content instead of
     // inventing an anchor in a list that does not contain the viewport's leading edge.
@@ -92,19 +93,24 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     return { root, scrollOffset, candidates }
   }
 
-  function capture() {
+  function capture(useMetricsScroll = false) {
     const metrics = options.context.metrics.value
     const root = options.context.scrollElement.value
     baseline =
       root && metrics.ready && (toValue(options.enabled) ?? true)
-        ? captureFrom(toValue(options.geometry), root, metrics.listOffset)
+        ? captureFrom(
+            toValue(options.geometry),
+            root,
+            metrics.listOffset,
+            useMetricsScroll ? metrics.scrollOffset : root.scrollTop,
+          )
         : undefined
     anchor.value = baseline?.candidates[0]
   }
 
-  function cancel() {
+  function cancel(useMetricsScroll = false) {
     cancelPending()
-    capture()
+    capture(useMetricsScroll)
   }
 
   /** Deliberate multi-render navigation owns scroll until its bounded handoff completes. */
@@ -121,22 +127,27 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     }
   }
 
-  function suspendThroughRender() {
-    cancel()
+  function suspendThroughRender(useMetricsScroll = false) {
+    cancel(useMetricsScroll)
     suspended = true
     const ticket = ++suspensionGeneration
     void nextTick(() => {
       if (disposed || ticket !== suspensionGeneration) return
       suspended = false
-      capture()
+      capture(useMetricsScroll)
     })
   }
+
+  // Ensure a post-flush tick exists whenever compensation is queued so nextTick runs after
+  // all same-tick post watchers (including context hide/root replacement) complete.
+  watch(pendingTicket, () => {}, { flush: 'post' })
 
   function schedule() {
     if (pending.value || !baseline || suspensionLeases) return
     const captured = baseline
     const ticket = ++generation
     pending.value = true
+    pendingTicket.value = ticket
     void nextTick(() => {
       if (disposed || ticket !== generation) return
       pending.value = false
@@ -146,9 +157,7 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
         !root ||
         root !== captured.root ||
         !metrics.ready ||
-        !(toValue(options.enabled) ?? true) ||
-        // Covers scrollbar/programmatic/native adjustments that precede their scroll event.
-        root.scrollTop !== captured.scrollOffset
+        !(toValue(options.enabled) ?? true)
       ) {
         capture()
         return
@@ -170,15 +179,25 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
         const item = geometry.getItem(Math.min(original.index, geometry.count - 1))
         if (item) target = { item, offset: original.offset }
       }
-      if (target) {
-        const offset = Math.max(0, metrics.listOffset + target.item.start + target.offset)
-        if (Number.isFinite(offset) && root.scrollTop !== offset) {
-          writing = true
-          try {
-            root.scrollTop = offset
-          } finally {
-            writing = false
-          }
+      const offset = target
+        ? Math.max(0, metrics.listOffset + target.item.start + target.offset)
+        : undefined
+      if (offset === undefined || !Number.isFinite(offset) || offset === captured.scrollOffset) {
+        // The anchored item did not move. Skip forcing a synchronous layout read of scrollTop.
+        capture(true)
+        return
+      }
+      // Covers scrollbar/programmatic/native adjustments that precede their scroll event.
+      if (root.scrollTop !== captured.scrollOffset) {
+        capture()
+        return
+      }
+      if (root.scrollTop !== offset) {
+        writing = true
+        try {
+          root.scrollTop = offset
+        } finally {
+          writing = false
         }
       }
       capture()
@@ -217,7 +236,7 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
   watch(
     [() => toValue(options.geometry), () => options.context.metrics.value.listOffset],
     () => {
-      if (suspended || suspensionLeases || !baseline) capture()
+      if (suspended || suspensionLeases || !baseline) capture(suspended)
       else schedule()
     },
     { flush: 'sync' },
@@ -226,11 +245,15 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     () => options.context.metrics.value.scrollOffset,
     () => {
       if (writing) capture()
-      else suspendThroughRender()
+      else suspendThroughRender(true)
     },
     { flush: 'sync' },
   )
-  watch(() => toValue(options.resetKey), suspendThroughRender, { flush: 'sync' })
+  watch(
+    () => toValue(options.resetKey),
+    () => suspendThroughRender(false),
+    { flush: 'sync' },
+  )
   onScopeDispose(() => {
     disposed = true
     cancelPending()
@@ -240,5 +263,12 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
 
   // An explicit recapture supersedes earlier compensation just like cancellation; callers
   // must not receive an old queued write after choosing a new semantic baseline.
-  return { anchor: readonly(anchor), pending: readonly(pending), capture: cancel, cancel, suspend }
+  const reset = () => cancel(false)
+  return {
+    anchor: readonly(anchor),
+    pending: readonly(pending),
+    capture: reset,
+    cancel: reset,
+    suspend,
+  }
 }

@@ -23,10 +23,14 @@ const artifacts = resolve(root, '.tmp/s15/packs')
 mkdirSync(artifacts, { recursive: true })
 const run = (args, cwd = root) =>
   execFileSync(process.execPath, args, { cwd, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+const runPnpm = (args, cwd = root) =>
+  /\.exe$/i.test(pnpm)
+    ? execFileSync(pnpm, args, { cwd, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    : run([pnpm, ...args], cwd)
 const packages = ['plugin-sdk', 'plugin-testkit', 'plugin-cli']
-const store = dirname(run([pnpm, 'store', 'path']).trim())
+const store = dirname(runPnpm(['store', 'path']).trim())
 for (const name of packages)
-  run([pnpm, '--filter', '@any-music/' + name, 'pack', '--pack-destination', artifacts])
+  runPnpm(['--filter', '@any-music/' + name, 'pack', '--pack-destination', artifacts])
 const parent = resolve(tmpdir()),
   consumer = mkdtempSync(join(parent, 'any-music-tools-s15-'))
 try {
@@ -55,9 +59,9 @@ try {
       pnpm: { overrides: { ...locked, ...overrides } },
     }),
   )
-  run([pnpm, 'install', '--ignore-scripts', '--offline', '--store-dir', store], consumer)
-  run(
-    [pnpm, 'install', '--ignore-scripts', '--offline', '--frozen-lockfile', '--store-dir', store],
+  runPnpm(['install', '--ignore-scripts', '--offline', '--store-dir', store], consumer)
+  runPnpm(
+    ['install', '--ignore-scripts', '--offline', '--frozen-lockfile', '--store-dir', store],
     consumer,
   )
   const cli = join(consumer, 'node_modules/@any-music/plugin-cli/src/cli.mjs')
@@ -162,7 +166,7 @@ assert(!types.includes('workbench'));
     'Private VM leaked to released dependency graph',
   )
   // Inventory the installed production dependency closure, not workspace private paths.
-  const licenseGroups = JSON.parse(run([pnpm, 'licenses', 'list', '--json']))
+  const licenseGroups = JSON.parse(runPnpm(['licenses', 'list', '--json']))
   const licenses = new Map(
     Object.values(licenseGroups).flatMap((group) =>
       group.flatMap((pkg) =>
@@ -171,7 +175,7 @@ assert(!types.includes('workbench'));
     ),
   )
   const graph = JSON.parse(
-    run([pnpm, 'list', '--prod', '--depth', 'Infinity', '--json'], consumer),
+    runPnpm(['list', '--prod', '--depth', 'Infinity', '--json'], consumer),
   )[0]
   const inventory = new Map()
   const excluded = new Map()
@@ -234,9 +238,9 @@ assert(!types.includes('workbench'));
   }
   const sbomPath = join(root, 'docs/baselines/plugin-system-s15/toolchain-sbom.json')
   writeFileSync(sbomPath, JSON.stringify(sbom, null, 2) + '\n')
-  run([pnpm, 'exec', 'oxfmt', sbomPath])
+  runPnpm(['exec', 'oxfmt', sbomPath])
   const record = {
-    date: '2026-10-19',
+    date: new Date().toISOString().slice(0, 10),
     runtimeScope: 'repository',
     node: process.version,
     toolVersion: '0.1.0',
@@ -254,7 +258,7 @@ assert(!types.includes('workbench'));
   const evidence = resolve(root, 'docs/baselines/plugin-system-s15/tools.json')
   mkdirSync(dirname(evidence), { recursive: true })
   writeFileSync(evidence, JSON.stringify(record, null, 2) + '\n')
-  run([pnpm, 'exec', 'oxfmt', evidence])
+  runPnpm(['exec', 'oxfmt', evidence])
   console.log(
     `Packed SDK/CLI/testkit: ${projects.length} off-repository templates, exact VM, reproducible archives and no private runtime dependency.`,
   )

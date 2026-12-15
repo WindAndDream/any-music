@@ -244,26 +244,28 @@ pub(crate) async fn plugin_command_run(
             &input_json,
             without_login.unwrap_or(false),
         )
-        .await?
+        .await
     } else {
-        None
+        Ok(None)
     };
     #[cfg(mobile)]
-    let gateway: Option<String> = {
+    let gateway: Result<Option<String>, String> = {
         let _ = (account_id, without_login);
-        None
+        Ok(None)
     };
-    let result = if let Some(output) = gateway {
-        Ok(output)
-    } else {
-        super::executor::execute(
-            app.clone(),
-            authority.clone(),
-            id.clone(),
-            command,
-            input_json,
-        )
-        .await
+    let result = match gateway {
+        Ok(Some(output)) => Ok(output),
+        Ok(None) => {
+            super::executor::execute(
+                app.clone(),
+                authority.clone(),
+                id.clone(),
+                command,
+                input_json,
+            )
+            .await
+        }
+        Err(error) => Err(error),
     };
     app.state::<DeliveryState>().record(
         &state.plugin_id,
