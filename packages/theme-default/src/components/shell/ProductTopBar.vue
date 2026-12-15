@@ -72,7 +72,7 @@ defineSlots<{
 <style scoped>
 .product-top-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(160px, 240px) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
   grid-template-areas: 'copy source actions';
   align-items: center;
   gap: var(--am-space-3);
@@ -126,6 +126,13 @@ defineSlots<{
   gap: var(--am-space-2);
 }
 
+.product-top-bar__source :deep(.product-top-bar__source-context) {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 240px;
+}
+
 .product-top-bar__actions button,
 .product-top-bar__menu {
   inline-size: var(--am-size-control);
@@ -160,15 +167,19 @@ defineSlots<{
 /* 顶栏只读取自己的 Grid 轨道；窄桌面保留账号/隐藏操作，不切换成移动抽屉。 */
 @container am-top-bar (max-width: 960px) {
   .product-top-bar {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 180px) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
     gap: var(--am-space-2);
     padding-inline: var(--am-space-3);
+  }
+
+  .product-top-bar__source :deep(.product-top-bar__source-context) {
+    max-inline-size: 180px;
   }
 }
 
 @container am-top-bar (max-width: 720px) {
   .product-top-bar {
-    grid-template-columns: minmax(4em, 1fr) minmax(0, 180px) auto;
+    grid-template-columns: minmax(4em, 1fr) minmax(0, auto) auto;
   }
 
   .product-top-bar__actions :deep(.session--compact .session__label) {

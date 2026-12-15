@@ -26,11 +26,12 @@ const externalCount = computed(() => props.items.length - builtinCount.value)
 <style scoped>
 .plugin-summary {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  min-block-size: 32px;
   align-items: baseline;
   column-gap: var(--am-space-2);
-  row-gap: var(--am-space-1);
-  padding: var(--am-space-1) var(--am-space-2);
+  padding: var(--am-space-1) var(--am-space-3);
   border-radius: var(--am-radius-control);
   background: var(--am-color-primary-container);
   color: var(--am-color-primary);
@@ -42,16 +43,17 @@ const externalCount = computed(() => props.items.length - builtinCount.value)
   white-space: nowrap;
 }
 .plugin-summary__item strong {
-  font-size: var(--am-font-size-lg);
+  font-size: var(--am-font-size-md);
   font-weight: 750;
 }
 .plugin-summary__separator {
   opacity: 0.5;
 }
 .plugin-summary--compact {
-  flex-wrap: nowrap;
+  min-block-size: 0;
   justify-content: flex-end;
   column-gap: var(--am-space-1);
+  padding: var(--am-space-1) var(--am-space-2);
   font-size: var(--am-font-size-xs);
 }
 .plugin-summary--compact .plugin-summary__item strong {

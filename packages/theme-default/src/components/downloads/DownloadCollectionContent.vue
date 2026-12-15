@@ -6,11 +6,9 @@ import { computed, shallowRef, watch } from 'vue'
 
 import ClassicResultView from '../library/ClassicResultView.vue'
 import CatalogOperatorActions from '../music-sources/CatalogOperatorActions.vue'
-import DownloadCollectionHeading from './DownloadCollectionHeading.vue'
 
 type Status = UiThemeFeatureMap['downloads']['state']['statusFilter']
 const props = defineProps<{
-  concurrency: number
   mobileLayout: boolean
   hideDisplay?: boolean
   status: Status
@@ -34,11 +32,6 @@ watch(
 
 <template>
   <div class="download-collection__surface">
-    <DownloadCollectionHeading
-      :concurrency="concurrency"
-      :downloaded-count="counts.succeeded"
-      :mobile-layout="mobileLayout"
-    />
     <div
       class="download-collection__toolbar"
       :class="{ 'download-collection__toolbar--compact': hideDisplay }"
@@ -119,7 +112,7 @@ watch(
   flex: 1 0 auto;
   flex-direction: column;
   min-inline-size: 0;
-  padding: var(--am-space-4) var(--am-space-3);
+  padding: var(--am-space-2) var(--am-space-3) var(--am-space-4);
   background: var(--am-color-surface-subtle);
 }
 .download-collection__toolbar {

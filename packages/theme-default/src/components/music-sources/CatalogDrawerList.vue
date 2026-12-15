@@ -270,7 +270,7 @@ function requestDiscovery(): void {
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   gap: var(--am-space-4);
-  padding: var(--am-space-4) var(--am-catalog-list-inline-padding);
+  padding: var(--am-space-2) var(--am-catalog-list-inline-padding) var(--am-space-4);
   background: var(--am-color-surface-subtle);
 }
 .catalog-drawers--empty {

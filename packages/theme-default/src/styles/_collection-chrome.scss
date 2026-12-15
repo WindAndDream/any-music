@@ -7,10 +7,6 @@
   );
   padding-block: var(--am-collection-toolbar-inset-start) var(--am-space-2);
   border-block-end: 1px solid var(--am-color-border);
-
-  @media (max-width: 768px) {
-    --am-collection-toolbar-inset-start: 0px;
-  }
 }
 
 @mixin state-button {

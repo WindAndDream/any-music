@@ -267,8 +267,47 @@ function clickText(root: CatalogTestElement, text: string) {
   )
 }
 
-it('moves classic plugin counts into the mobile top bar and restores the desktop heading', async () => {
+it('keeps classic section count badges in the top bar across desktop and mobile without in-content intros', async () => {
   const f = mountTheme(classic)
+  const topBar = () =>
+    findCatalogElement(
+      f.root,
+      (node) =>
+        node.tag === 'header' && String(node.props.class).split(' ').includes('product-top-bar'),
+    )
+  const sourceRegion = () =>
+    findCatalogElement(topBar(), (node) =>
+      String(node.props.class).split(' ').includes('product-top-bar__source'),
+    )
+
+  // Discover places its list-count badge immediately left of the platform switcher on desktop.
+  f.shell.mobileLayout = false
+  f.shell.activeViewId = 'catalog'
+  f.catalog.activeDrawerId = null
+  await nextTick()
+  const catalogCount = control(sourceRegion(), '发现共 1 个音乐列表')
+  const sourceContext = findCatalogElement(sourceRegion(), (node) =>
+    String(node.props.class).split(' ').includes('product-top-bar__source-context'),
+  )
+  expect(catalogCount.textContent.replace(/\s+/g, ' ').trim()).toBe('1 个')
+  expect(sourceRegion().children.indexOf(catalogCount)).toBeLessThan(
+    sourceRegion().children.indexOf(sourceContext),
+  )
+  expect(f.root.querySelector('.catalog-drawers__intro')).toBeNull()
+
+  // Downloads renders its concurrency/downloaded summary in the top bar on both layouts.
+  f.shell.activeViewId = 'downloads'
+  await nextTick()
+  expect(control(topBar(), '下载并发 2').textContent).toContain('2')
+  expect(control(topBar(), '0 已下载').textContent).toContain('0')
+  const downloadsPage = findCatalogElement(
+    f.root,
+    (node) => node.tag === 'section' && node.props['aria-label'] === '下载任务',
+  )
+  expect(downloadsPage.querySelector('h2')).toBeNull()
+  expect(downloadsPage.textContent).not.toContain('集中管理下载任务')
+
+  // Plugins renders its summary in the top bar on both mobile and desktop without an in-content heading.
   const items: UiPluginCenterItem[] = [
     {
       id: 'source',
@@ -285,12 +324,6 @@ it('moves classic plugin counts into the mobile top bar and restores the desktop
   f.shell.mobileLayout = true
   f.shell.activeViewId = 'plugins'
   await nextTick()
-  const topBar = () =>
-    findCatalogElement(
-      f.root,
-      (node) =>
-        node.tag === 'header' && String(node.props.class).split(' ').includes('product-top-bar'),
-    )
   const page = () =>
     findCatalogElement(
       f.root,
@@ -304,9 +337,9 @@ it('moves classic plugin counts into the mobile top bar and restores the desktop
   expect(control(topBar(), '插件数量').textContent).toBe('内置 1 个·外置 1 个')
   f.shell.mobileLayout = false
   await nextTick()
-  expect(() => control(topBar(), '插件数量')).toThrow()
-  expect(findCatalogElement(page(), (node) => node.tag === 'h2').textContent).toContain('插件中心')
-  expect(control(page(), '插件数量').textContent).toBe('内置 1 个·外置 1 个')
+  expect(control(topBar(), '插件数量').textContent).toBe('内置 1 个·外置 1 个')
+  expect(() => findCatalogElement(page(), (node) => node.tag === 'h2')).toThrow()
+  expect(() => control(page(), '插件数量')).toThrow()
 })
 function control(root: CatalogTestElement, label: string) {
   return findCatalogElement(root, (node) => node.props['aria-label'] === label)
