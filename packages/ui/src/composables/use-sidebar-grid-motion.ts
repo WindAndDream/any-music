@@ -35,6 +35,11 @@ function readDurationMs(style: CSSStyleDeclaration): number {
   return Number.isFinite(duration) && duration > 0 ? duration : 220
 }
 
+/** Animate the inner FLIP surface on virtual cells so natural measurement wrappers stay untransformed. */
+function getMotionSurface(cell: HTMLElement): HTMLElement {
+  return cell.querySelector?.<HTMLElement>('.virtual-grid-cell__flip') ?? cell
+}
+
 function findVisibleCells(grid: HTMLElement, viewportBounds: DOMRect) {
   const cells = grid.children
   // Rows follow DOM order. Find the visible range without walking offscreen cells.
@@ -122,11 +127,13 @@ export function useSidebarGridMotion(options: SidebarGridMotionOptions) {
           clearOwnedAnimations()
           return
         }
+        const surface = getMotionSurface(cell)
+        const painted = surface === cell ? rect : surface.getBoundingClientRect()
         beforeRects.set(cell, {
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
+          left: painted.left,
+          top: painted.top,
+          width: painted.width,
+          height: painted.height,
         })
       }
 
@@ -158,17 +165,25 @@ export function useSidebarGridMotion(options: SidebarGridMotionOptions) {
         const style = view.getComputedStyle(grid)
         const duration = readDurationMs(style)
         const easing = style.getPropertyValue('--am-ease-emphasized').trim() || 'ease'
-        const moves: { cell: HTMLElement; dx: number; dy: number; sx: number; sy: number }[] = []
+        const moves: {
+          cell: HTMLElement
+          surface: HTMLElement
+          dx: number
+          dy: number
+          sx: number
+          sy: number
+        }[] = []
 
         for (const [cell, before] of beforeRects) {
+          const surface = getMotionSurface(cell)
           if (
             !cell.isConnected ||
             cell.parentElement !== grid ||
-            typeof cell.animate !== 'function' ||
+            typeof surface.animate !== 'function' ||
             cell.hasAttribute('data-am-grid-landing')
           )
             continue
-          const after = cell.getBoundingClientRect()
+          const after = surface.getBoundingClientRect()
           if (after.width <= 0 || after.height <= 0) continue
           const dx = before.left - after.left
           const dy = before.top - after.top
@@ -182,7 +197,7 @@ export function useSidebarGridMotion(options: SidebarGridMotionOptions) {
             Math.abs(sx - 1) > 0.002 ||
             Math.abs(sy - 1) > 0.002
           ) {
-            moves.push({ cell, dx, dy, sx, sy })
+            moves.push({ cell, surface, dx, dy, sx, sy })
           }
         }
 
@@ -193,10 +208,10 @@ export function useSidebarGridMotion(options: SidebarGridMotionOptions) {
         }
         if (!moves.length) return
 
-        for (const { cell, dx, dy, sx, sy } of moves) {
+        for (const { cell, surface, dx, dy, sx, sy } of moves) {
           animations.animate(
             cell,
-            cell,
+            surface,
             [
               {
                 transformOrigin: '0 0',

@@ -38,6 +38,7 @@ export function useVirtualScrollContext(options: VirtualScrollContextOptions) {
   const metrics = shallowRef<VirtualScrollMetrics>(emptyMetrics())
   const currentRoot = shallowRef<HTMLElement | null>(null)
   let refresh: (() => void) | undefined
+  let syncScroll: (() => void) | undefined
   function publish(next: VirtualScrollMetrics) {
     const previous = metrics.value
     if (
@@ -59,6 +60,7 @@ export function useVirtualScrollContext(options: VirtualScrollContextOptions) {
       currentRoot.value = enabled ? root : null
       publish(emptyMetrics())
       refresh = undefined
+      syncScroll = undefined
       if (!list || !root || !enabled) return
       let active = true
       const isCurrent = () =>
@@ -105,6 +107,7 @@ export function useVirtualScrollContext(options: VirtualScrollContextOptions) {
           publish({ ...metrics.value, scrollOffset: offset() })
       }
       refresh = measure
+      syncScroll = handleScroll
       root.addEventListener('scroll', handleScroll, { passive: true })
       const stopRoot = observeVirtualElement(root, measure)
       const stopList = list === root ? undefined : observeVirtualElement(list, measure)
@@ -122,6 +125,7 @@ export function useVirtualScrollContext(options: VirtualScrollContextOptions) {
         for (const stop of stopOffsets) stop?.()
         if (!stopRoot) view?.removeEventListener('resize', measure)
         refresh = undefined
+        syncScroll = undefined
         currentRoot.value = null
         publish(emptyMetrics())
       })
@@ -132,5 +136,6 @@ export function useVirtualScrollContext(options: VirtualScrollContextOptions) {
     metrics: readonly(metrics),
     scrollElement: computed(() => currentRoot.value),
     refresh: () => refresh?.(),
+    syncScrollOffset: () => syncScroll?.(),
   }
 }

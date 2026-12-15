@@ -435,11 +435,12 @@ defineSlots<{
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed
     > .music-app-shell__content {
-    /* Collapse: use the wider layout from the start and slide it with the retracting rail. */
+    /* Collapse: use the wider layout from the start and slide it with the retracting rail.
+       Avoid toggling will-change: transform on the scrolling content container during the
+       grid-track transition so WebView/Chromium does not flash while promoting/demoting it. */
     inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
     justify-self: start;
     padding-inline: 0;
-    will-change: transform;
   }
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed[data-sidebar-side='right']

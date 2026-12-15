@@ -20,6 +20,8 @@ export interface MeasuredVirtualGridOptions<T> extends MeasuredVirtualListOption
   retainedIndexes?: MaybeRefOrGetter<readonly number[]>
   /** Runs synchronously on width changes before height batching or layout invalidation. */
   onBeforeWidthChange?: (width: number) => void
+  /** Pending scroll offset (e.g. from scroll anchoring) so target cells stay mounted on the same flush. */
+  scrollOffsetOverride?: MaybeRefOrGetter<number | undefined>
 }
 
 export interface MeasuredVirtualGridItem<T> extends FixedVirtualListItem<T> {
@@ -350,7 +352,8 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
     if (!ready.value || !snapshot.rowCount) return []
     const viewportHeight = context.metrics.value.viewportHeight
     if (viewportHeight <= 0) return []
-    const localStart = context.metrics.value.scrollOffset - listOffset.value
+    const scrollOffset = toValue(options.scrollOffsetOverride) ?? context.metrics.value.scrollOffset
+    const localStart = scrollOffset - listOffset.value
     const startRow = snapshot.findRowAtOffset(localStart)
     if (!startRow) return []
     const lastIndex = snapshot.rowCount - 1
