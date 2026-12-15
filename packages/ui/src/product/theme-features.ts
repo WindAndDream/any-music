@@ -282,6 +282,8 @@ export interface UiThemeFeatureMap {
         reorderPlaylists: (ids: readonly string[]) => void
         addPlaylistTag: (id: string, tag: string) => void
         removePlaylistTag: (id: string, tag: string) => void
+        pickCoverFile?: () => Promise<File | null>
+        pickImportFile?: () => Promise<File | null>
         importFile: (file: Blob) => Promise<void>
         exportFile: (id: string) => Promise<void>
         favoritePlaylist: (id: string) => UiThemeAction

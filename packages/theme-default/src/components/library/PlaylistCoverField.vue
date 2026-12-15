@@ -6,8 +6,8 @@ import { PLAYLIST_COVER_ACCEPT } from '@any-music/ui/library'
 import TrackActionButton from '../music-sources/TrackActionButton.vue'
 
 /** Controlled artwork field; upload/crop state and preview dialogs stay with the editor. */
-defineProps<{ previewUrl?: string; busy: boolean; showPreview: boolean }>()
-defineEmits<{ select: [event: Event]; preview: []; remove: [] }>()
+defineProps<{ previewUrl?: string; busy: boolean; showPreview: boolean; nativePicker?: boolean }>()
+defineEmits<{ select: [event: Event]; pick: []; preview: []; remove: [] }>()
 </script>
 
 <template>
@@ -40,7 +40,21 @@ defineEmits<{ select: [event: Event]; preview: []; remove: [] }>()
         :disabled="busy"
         @click="$emit('remove')"
       />
+      <button
+        v-if="nativePicker"
+        type="button"
+        class="playlist-cover-field__file"
+        :class="{ 'playlist-cover-field__file--busy': busy }"
+        aria-label="上传歌单封面"
+        :disabled="busy"
+        @click="$emit('pick')"
+      >
+        <AppIcon name="image" :size="18" />{{
+          busy ? '处理中…' : previewUrl ? '更换封面' : '上传封面'
+        }}
+      </button>
       <label
+        v-else
         class="playlist-cover-field__file"
         :class="{ 'playlist-cover-field__file--busy': busy }"
       >
@@ -165,17 +179,26 @@ defineEmits<{ select: [event: Event]; preview: []; remove: [] }>()
   opacity: 0.5;
   cursor: not-allowed;
 }
-.playlist-cover-field__file:not(.playlist-cover-field__file--busy):is(:hover, :focus-within) {
+.playlist-cover-field__file:not(.playlist-cover-field__file--busy):is(
+    :hover,
+    :focus-within,
+    :focus-visible
+  ) {
   border-color: var(--am-color-primary);
   background: var(--am-color-primary-soft);
 }
 .playlist-cover-field__preview:focus-visible,
-.playlist-cover-field__file:focus-within {
+.playlist-cover-field__file:focus-within,
+.playlist-cover-field__file:focus-visible {
   outline: var(--am-focus-ring);
   outline-offset: -3px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .playlist-cover-field__file:not(.playlist-cover-field__file--busy):is(:hover, :focus-within)
+  .playlist-cover-field__file:not(.playlist-cover-field__file--busy):is(
+      :hover,
+      :focus-within,
+      :focus-visible
+    )
     > .app-icon {
     transform: translateY(-3px) rotate(-8deg) scale(1.08);
   }

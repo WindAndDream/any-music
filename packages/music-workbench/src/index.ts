@@ -2,6 +2,7 @@ export { configureWorkbenchRuntime } from './runtime/workbench-runtime'
 export type { ResourceCachePort } from './features/settings/use-resource-cache-settings'
 export type { DownloadScheduler, DownloadSchedule } from './features/downloads/download-scheduler'
 export type {
+  LocalFileKind,
   WorkbenchRuntime,
   StableValueStorage,
   SourceInvalidation,

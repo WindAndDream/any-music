@@ -607,6 +607,12 @@ export function createWorkbenchTrackFeatures(
         ...actions('playlists'),
         addPlaylistTag: (id, tag) => requirePlaylist(id).addPlaylistTag(id, tag),
         removePlaylistTag: (id, tag) => requirePlaylist(id).removePlaylistTag(id, tag),
+        ...(getWorkbenchRuntime().pickLocalFile
+          ? {
+              pickCoverFile: () => getWorkbenchRuntime().pickLocalFile!('playlist-cover'),
+              pickImportFile: () => getWorkbenchRuntime().pickLocalFile!('playlist-json'),
+            }
+          : {}),
         importFile: transfer.importFile,
         exportFile: transfer.exportFile,
         retryValidation: validation.retry,

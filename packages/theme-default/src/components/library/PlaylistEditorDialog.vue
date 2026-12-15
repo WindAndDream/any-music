@@ -35,6 +35,7 @@ const cover = usePlaylistCoverUpload(
 )
 const busy = shallowRef(false)
 const actionBusy = shallowRef(false)
+const pickingCover = shallowRef(false)
 const previewOpen = shallowRef(false)
 const tagDetailsOpen = shallowRef(false)
 const exportOpen = shallowRef(false)
@@ -228,6 +229,7 @@ const canSave = computed(
     (!props.playlist || (field.value !== null && field.value !== 'tags')) &&
     !busy.value &&
     !actionBusy.value &&
+    !pickingCover.value &&
     !cover.busy.value &&
     !cover.source.value &&
     !nameError.value &&
@@ -239,6 +241,31 @@ function selectCover(event: Event) {
   const input = event.target as HTMLInputElement
   void cover.select(input.files?.[0])
   input.value = ''
+}
+async function pickCover() {
+  const pick = props.feature.actions.pickCoverFile
+  if (
+    !pick ||
+    !open.value ||
+    busy.value ||
+    actionBusy.value ||
+    pickingCover.value ||
+    cover.busy.value ||
+    props.feature.availability.status !== 'available'
+  )
+    return
+  const current = activity.checkpoint()
+  const targetField = field.value
+  pickingCover.value = true
+  error.value = ''
+  try {
+    const file = await pick()
+    if (current() && open.value && field.value === targetField && file) void cover.select(file)
+  } catch (cause) {
+    if (current()) error.value = playlistEditorErrorMessage(cause)
+  } finally {
+    if (current()) pickingCover.value = false
+  }
 }
 async function submit() {
   if (!canSave.value) return
@@ -390,10 +417,12 @@ async function submit() {
           <PlaylistCoverField
             v-if="!playlist || field === 'cover'"
             :preview-url="cover.preview.value"
-            :busy="cover.busy.value"
+            :busy="cover.busy.value || pickingCover"
             :show-preview="!playlist"
+            :native-picker="Boolean(feature.actions.pickCoverFile)"
             @preview="previewOpen = true"
             @select="selectCover"
+            @pick="pickCover"
             @remove="cover.remove"
           />
           <template v-if="playlist && field === 'tags'">
