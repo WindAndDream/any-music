@@ -56,7 +56,7 @@
     // the expanding rail while cards glide into their final narrow layout.
     .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
       > .music-app-shell__content
-      :is(.listen-queue__surface, .catalog-drawers) {
+      :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers) {
       box-shadow: var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle);
     }
   }

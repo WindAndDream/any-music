@@ -338,4 +338,33 @@ describe('bidirectional sidebar grid motion', () => {
       grid.dispose()
     }
   })
+
+  it('animates the inner .virtual-grid-cell__flip surface on virtual cells while retaining data-am-grid-moving on the outer cell', async () => {
+    const grid = mountGrid({
+      hasKeyedColumnMotion: true,
+      initialWide: false,
+      initialColumns: 2,
+      side: 'left',
+    })
+    try {
+      const flipSurface = {
+        animate: vi.fn(() => Object.assign(new EventTarget(), { cancel: vi.fn() })),
+        getBoundingClientRect: vi.fn(() => grid.records[2]!.getBoundingClientRect()),
+      } as unknown as HTMLElement
+      Object.assign(grid.records[2]!, {
+        querySelector: (selector: string) =>
+          selector === '.virtual-grid-cell__flip' ? flipSurface : null,
+      })
+      grid.transition.value = { side: 'left', direction: 'collapse', railDelta: 60 }
+      grid.setLayout({ wide: true, columns: 2, left: 80 })
+      await nextTick()
+      expect(grid.records[2]!.animate).not.toHaveBeenCalled()
+      expect(flipSurface.animate).toHaveBeenCalledOnce()
+      expect(grid.records[2]!.markers.has('data-am-grid-moving')).toBe(true)
+      grid.transition.value = undefined
+      expect(grid.records[2]!.markers.has('data-am-grid-moving')).toBe(false)
+    } finally {
+      grid.dispose()
+    }
+  })
 })

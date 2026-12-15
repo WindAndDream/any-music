@@ -62,6 +62,7 @@ const itemsElement = useTemplateRef<HTMLElement>('gridElement')
 // Width is published by the shared context; no additional resize observer is installed here.
 const width = shallowRef(0)
 const interactionIndexes = shallowRef<readonly number[]>([])
+const pendingScrollOffset = shallowRef<number | undefined>()
 const layoutGeneration = computed(() =>
   JSON.stringify([
     props.layout,
@@ -92,6 +93,7 @@ const result = useMeasuredVirtualGrid({
   overscan: () => props.overscan ?? 2,
   cacheLimit: props.cacheLimit,
   retainedIndexes: () => [...(props.retainedIndexes ?? []), ...interactionIndexes.value],
+  scrollOffsetOverride: () => pendingScrollOffset.value,
   onBeforeWidthChange: (nextWidth) => {
     width.value = nextWidth
     css.refresh()
@@ -110,6 +112,13 @@ const anchor = useVirtualScrollAnchor({
   enabled: () => props.anchor ?? false,
   resetKey: () => props.anchorResetKey,
 })
+watch(
+  anchor.pendingScrollOffset,
+  (value) => {
+    pendingScrollOffset.value = value
+  },
+  { immediate: true, flush: 'sync' },
+)
 const retention = shallowRef<ReturnType<typeof useVirtualItemRetention>>()
 const interactionGeneration = shallowRef(0)
 watch(

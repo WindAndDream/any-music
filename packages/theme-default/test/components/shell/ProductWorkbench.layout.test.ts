@@ -591,14 +591,26 @@ describe('Classic shell and current page layout integration', () => {
       'padding-inline-start': '0',
       'padding-inline-end': 'var(--am-shell-expand-inset-end)',
     })
-    expect(
-      readLayout(shellStyles, [content, expandingContent, collapsingContent], 1384),
-    ).toMatchObject({
+    const collapsingLayout = readLayout(
+      shellStyles,
+      [content, expandingContent, collapsingContent],
+      1384,
+    )
+    expect(collapsingLayout).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'start',
       'padding-inline': '0',
-      'will-change': 'transform',
     })
+    expect(collapsingLayout['will-change']).toBeUndefined()
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers)',
+        ],
+        1384,
+      )['box-shadow'],
+    ).toBe('var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle)')
     expect(
       readLayout(
         shellStyles,

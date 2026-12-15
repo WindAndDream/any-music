@@ -589,4 +589,99 @@ describe('semantic virtual scroll anchoring (injected geometry, no browser layou
       scope.stop()
     }
   })
+
+  it('exposes pendingScrollOffset and syncs context scrollOffset synchronously without waiting for an async scroll event', async () => {
+    let scrollTop = 205
+    const writes = vi.fn((offset: number) => {
+      scrollTop = offset
+    })
+    const element = Object.assign(new EventTarget(), { style: createStyle() })
+    Object.defineProperty(element, 'scrollTop', { get: () => scrollTop, set: writes })
+    const root = shallowRef<HTMLElement | null>(element as unknown as HTMLElement)
+    const keys = Array.from({ length: 120 }, (_, index) => index)
+    const geometry = shallowRef(createGeometry(keys, undefined, 3))
+    const metrics = shallowRef<VirtualScrollMetrics>({
+      ready: true,
+      viewportWidth: 900,
+      viewportHeight: 100,
+      listWidth: 900,
+      scrollOffset: scrollTop,
+      listOffset: 0,
+    })
+    const syncScrollOffset = vi.fn(() => {
+      metrics.value = { ...metrics.value, scrollOffset: scrollTop }
+    })
+    const context = {
+      metrics: readonly(metrics),
+      scrollElement: computed(() => root.value),
+      refresh: vi.fn(),
+      syncScrollOffset,
+    }
+    const scope = effectScope()
+    const result = scope.run(() => useVirtualScrollAnchor({ context, geometry }))!
+    try {
+      // Anchored on row 10 (item 30, start=200, offset=5). Widening to 4 columns moves item 30 to row 7 (start=140).
+      expect(result.anchor.value).toEqual({ key: 30, index: 30, offset: 5 })
+      geometry.value = createGeometry(keys, undefined, 4)
+      expect(result.pending.value).toBe(true)
+      expect(result.pendingScrollOffset.value).toBe(145)
+      await settle()
+      expect(writes).toHaveBeenCalledExactlyOnceWith(145)
+      expect(syncScrollOffset).toHaveBeenCalledTimes(1)
+      expect(metrics.value.scrollOffset).toBe(145)
+      expect(result.pendingScrollOffset.value).toBeUndefined()
+      expect(result.anchor.value).toEqual({ key: 28, index: 28, offset: 5 })
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('continues compensating when shrinking extent causes the browser to clamp scrollTop before nextTick', async () => {
+    let scrollTop = 685
+    let scrollHeight = 800
+    const clientHeight = 100
+    const writes = vi.fn((offset: number) => {
+      scrollTop = Math.min(offset, Math.max(0, scrollHeight - clientHeight))
+    })
+    const element = Object.assign(new EventTarget(), { style: createStyle(), clientHeight })
+    Object.defineProperty(element, 'scrollHeight', { get: () => scrollHeight })
+    Object.defineProperty(element, 'scrollTop', { get: () => scrollTop, set: writes })
+    const root = shallowRef<HTMLElement | null>(element as unknown as HTMLElement)
+    const keys = Array.from({ length: 120 }, (_, index) => index)
+    const geometry = shallowRef(createGeometry(keys, undefined, 3))
+    const metrics = shallowRef<VirtualScrollMetrics>({
+      ready: true,
+      viewportWidth: 900,
+      viewportHeight: clientHeight,
+      listWidth: 900,
+      scrollOffset: scrollTop,
+      listOffset: 0,
+    })
+    const syncScrollOffset = vi.fn(() => {
+      metrics.value = { ...metrics.value, scrollOffset: scrollTop }
+    })
+    const context = {
+      metrics: readonly(metrics),
+      scrollElement: computed(() => root.value),
+      refresh: vi.fn(),
+      syncScrollOffset,
+    }
+    const scope = effectScope()
+    const result = scope.run(() => useVirtualScrollAnchor({ context, geometry }))!
+    try {
+      // Row 34 (item 102, start=680, offset=5) in 3 cols moves to row 25 (start=500) in 4 cols.
+      expect(result.anchor.value).toEqual({ key: 102, index: 102, offset: 5 })
+      geometry.value = createGeometry(keys, undefined, 4)
+      // Simulate the browser clamping scrollTop when blockSize shrinks from 800 to 620 before nextTick.
+      scrollHeight = 620
+      scrollTop = 520
+      await settle()
+      expect(writes).toHaveBeenCalledExactlyOnceWith(505)
+      expect(syncScrollOffset).toHaveBeenCalledTimes(1)
+      expect(metrics.value.scrollOffset).toBe(505)
+      expect(scrollTop).toBe(505)
+    } finally {
+      scope.stop()
+    }
+  })
 })
