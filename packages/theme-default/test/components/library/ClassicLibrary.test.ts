@@ -2050,4 +2050,70 @@ describe('complete-root classic library contracts', () => {
     expect(commands.resume).toHaveBeenCalledTimes(1)
     view.close()
   })
+
+  it('imports playlists through pickImportFile when provided by the runtime', async () => {
+    const file = new File(['{"format":"any-music-playlist"}'], 'playlist.json', {
+      type: 'application/json',
+    })
+    const pickImportFile = vi
+      .fn<() => Promise<File | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(file)
+      .mockRejectedValueOnce(new Error('歌单文件不能超过 5 MB。'))
+    const importFile = vi.fn(async () => {})
+    const state = shallowReactive({
+      ...list(),
+      playlists: [],
+      activePlaylistId: null as string | null,
+      query: '',
+      nameDraft: '',
+      coverUrls: {},
+      transferBusy: false,
+    })
+    const commands = {
+      ...actions(state),
+      open: vi.fn(),
+      create: vi.fn(),
+      saveDetails: vi.fn(),
+      remove: vi.fn(),
+      removeTracks: vi.fn(),
+      reorderTracks: vi.fn(),
+      renamePlaylist: vi.fn(),
+      updateDescription: vi.fn(),
+      reorderPlaylists: vi.fn(),
+      setQuery: vi.fn(),
+      setNameDraft: vi.fn(),
+      pickImportFile,
+      importFile,
+      exportFile: vi.fn(),
+    }
+    const view = mountRoot(definition.views.playlists, feature(state, commands))
+    try {
+      expect(
+        view.root
+          .querySelectorAll('[aria-label="选择歌单 JSON 文件"]')
+          .filter((node) => node.tag === 'input'),
+      ).toHaveLength(0)
+
+      dispatchCatalogEvent(view.button('导入歌单'), 'onClick', false)
+      await vi.waitFor(() => expect(pickImportFile).toHaveBeenCalledTimes(1))
+      await nextTick()
+      expect(importFile).not.toHaveBeenCalled()
+
+      dispatchCatalogEvent(view.button('导入歌单'), 'onClick', false)
+      await vi.waitFor(() => {
+        expect(importFile).toHaveBeenCalledExactlyOnceWith(file)
+        expect(view.root.textContent).toContain('歌单已导入。')
+        expect(view.button('导入歌单').props.disabled).toBeFalsy()
+      })
+
+      dispatchCatalogEvent(view.button('导入歌单'), 'onClick', false)
+      await vi.waitFor(() => {
+        expect(pickImportFile).toHaveBeenCalledTimes(3)
+        expect(view.root.textContent).toContain('歌单文件不能超过 5 MB。')
+      })
+    } finally {
+      view.close()
+    }
+  })
 })

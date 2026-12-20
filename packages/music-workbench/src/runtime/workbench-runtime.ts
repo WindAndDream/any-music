@@ -19,6 +19,8 @@ import type { NetworkProxySettings } from '../features/settings/network-proxy-se
 import type { ResourceCachePort } from '../features/settings/use-resource-cache-settings'
 import type { PlaylistCoverCache } from '../storage/playlist-cover-cache'
 
+export type LocalFileKind = 'playlist-cover' | 'playlist-json'
+
 export interface StableValueStorage {
   read<T>(key: string, fallback?: T): T | undefined
   write(key: string, value: unknown): void
@@ -75,6 +77,8 @@ export interface WorkbenchRuntime {
   configureProxy(settings: NetworkProxySettings): void
   openLogin(url: string, platformId: string): void
   prepareMedia?(track: Track, source: ResolvedMediaSource): Promise<ResolvedMediaSource>
+  /** Native desktop picker avoiding WebView `<input type="file">` restrictions; paths stay native. */
+  pickLocalFile?(kind: LocalFileKind): Promise<File | null>
   saveBlob?(
     blob: Blob,
     fileName: string,

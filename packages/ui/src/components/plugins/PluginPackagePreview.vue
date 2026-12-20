@@ -83,10 +83,11 @@ function selectFile(event: Event) {
               从系统选择插件包
             </button>
             <label
+              v-else
               class="am-package-preview__file"
               :class="{ 'am-package-preview__file--busy': busy }"
             >
-              <span>{{ nativePickerSupported ? '选择其他文件' : '选择插件包文件' }}</span>
+              <span>选择插件包文件</span>
               <input
                 type="file"
                 accept=".amplugin"

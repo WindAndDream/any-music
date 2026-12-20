@@ -30,7 +30,7 @@ const { ratio, zoom, crop, style, adjust, reset, start, move, endDrag, keydown }
     description="拖动图片选择展示范围，再调整缩放。确认后才会替换封面。"
     size="compact"
     initial-focus-selector=".playlist-cover-crop__frame"
-    return-focus-selector="input[aria-label='上传歌单封面']"
+    return-focus-selector="[aria-label='上传歌单封面']"
     @close="$emit('cancel')"
   >
     <fieldset class="playlist-cover-crop" :disabled="busy || suspended">
