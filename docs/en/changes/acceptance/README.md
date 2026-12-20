@@ -13,6 +13,7 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 
 | Scope                                                                       | Next check                                                                        |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Release 0.3.0](2026/12/release-0-3-0.md)                                   | Candidate build matrix and maintainer and tester acceptance                       |
 | [Userscript themes](2026/11/theme-userscript.md)                            | Current installed production bundle and physical input                            |
 | [Windows themes](2026/11/theme-windows.md)                                  | Physical input and real system dialogs                                            |
 | [Android themes](2026/10/theme-android.md)                                  | Broader devices, configurations and longer sessions                               |
