@@ -6,7 +6,9 @@ import type { Component, CSSProperties } from 'vue'
 
 import type { CatalogTrackDisplayMode } from '../../../src/components/music-sources/catalog-track-display-mode'
 import VirtualTrackCardGrid from '../../../src/components/virtual-scroll/VirtualTrackCardGrid.vue'
+import type { useMeasuredVirtualGrid } from '../../../src/composables/virtual-scroll/use-measured-virtual-grid'
 import type { useVirtualItemRetention } from '../../../src/composables/virtual-scroll/use-virtual-item-retention'
+import type { useVirtualScrollAnchor } from '../../../src/composables/virtual-scroll/use-virtual-scroll-anchor'
 import { virtualCollectionSizes } from '../../fixtures/virtual-scroll/collection-data'
 import { mountVirtualGridComponent } from '../../fixtures/virtual-scroll/grid-test-renderer'
 import {
@@ -49,7 +51,11 @@ function setup(count: number, withReorder = false, withInteraction = false, with
   const retainedKeys = shallowRef<readonly string[]>([])
   const reorderEnabled = shallowRef(withReorder)
   const interactionEnabled = shallowRef(withInteraction)
-  const grid = shallowRef<{ retention?: ReturnType<typeof useVirtualItemRetention> }>()
+  const grid = shallowRef<{
+    result: ReturnType<typeof useMeasuredVirtualGrid<{ key: string; revision: number }>>
+    retention?: ReturnType<typeof useVirtualItemRetention>
+    anchor: ReturnType<typeof useVirtualScrollAnchor>
+  }>()
   const motionStyles = shallowRef<ReadonlyMap<string, CSSProperties>>(new Map())
   const mount = vi.fn(),
     release = vi.fn()
@@ -535,6 +541,44 @@ describe('controlled virtual track grid (Node renderer; injected natural boxes a
     }
     expect(test.release).toHaveBeenCalledTimes(test.mount.mock.calls.length)
     expect(test.observers[0]!.disconnect).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('keeps anchored cards mounted and syncs scrollOffset without an empty frame when widening across columns', async () => {
+    const test = setup(240, false, false, true)
+    await settle()
+    try {
+      // Scroll deep into the 3-column list so widening to 4 columns shifts the anchored row far upward.
+      test.scrollRoot.scrollTop = 1000
+      test.scrollRoot.dispatchEvent(new Event('scroll'))
+      await settle()
+      const anchored = test.grid.value!.anchor.anchor.value!
+      const anchoredKey = String(anchored.key)
+      const beforeCell = cells(test.root).find(
+        (cell) => cell.props['data-occurrence'] === anchoredKey,
+      )!
+      expect(beforeCell).toBeDefined()
+      const mountsBefore = test.mount.mock.calls.length
+      const releasesBefore = test.release.mock.calls.length
+
+      // Widen from 3 -> 4 columns (desktop sidebar collapse) without dispatching an async scroll event.
+      test.columns.value = 4
+      test.view.dispatchEvent(new Event('resize'))
+      await settle()
+
+      const afterCell = cells(test.root).find(
+        (cell) => cell.props['data-occurrence'] === anchoredKey,
+      )
+      expect(afterCell).toBe(beforeCell)
+      expect(test.grid.value!.result.context.metrics.value.scrollOffset).toBe(
+        test.scrollRoot.scrollTop,
+      )
+      expect(test.scrollRoot.scrollTop).toBeLessThan(1000)
+      // Anchored cards stayed mounted continuously; no full-window unmount/remount churn occurred.
+      expect(test.release.mock.calls.length - releasesBefore).toBeLessThan(cells(test.root).length)
+      expect(test.mount.mock.calls.length - mountsBefore).toBeLessThan(cells(test.root).length)
+    } finally {
+      test.unmount()
+    }
   })
 
   it('preserves established skin/query aliases, density widths and viewport/mobile rules', () => {

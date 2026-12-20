@@ -143,4 +143,21 @@ describe('native package preview', () => {
     expect(onClear).toHaveBeenCalledOnce()
     mounted.unmount()
   })
+
+  it('uses only the native picker button when nativePickerSupported is true', () => {
+    const onChooseNative = vi.fn()
+    const mounted = mountCatalogComponent(PluginPackagePreview, {
+      busy: false,
+      nativePickerSupported: true,
+      onChooseNative,
+    })
+    const nativeButton = findCatalogElement(
+      mounted.root,
+      (node) => node.tag === 'button' && node.textContent.trim() === '从系统选择插件包',
+    )
+    expect(() => findCatalogElement(mounted.root, (node) => node.props.type === 'file')).toThrow()
+    dispatchCatalogEvent(nativeButton, 'onClick')
+    expect(onChooseNative).toHaveBeenCalledOnce()
+    mounted.unmount()
+  })
 })

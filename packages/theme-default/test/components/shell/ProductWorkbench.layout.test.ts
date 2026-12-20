@@ -41,6 +41,7 @@ const trackListStyles = compileSfcStyles('music-sources/TrackCardGrid')
 const collectionSurfaceStyles = compileSfcStyles('library/ClassicCollectionSurface')
 const queueRowStyles = compileSfcStyles('music-sources/QueueTrackRow')
 const downloadRowStyles = compileSfcStyles('downloads/DownloadTrackRow')
+const historyContentStyles = compileSfcStyles('library/ClassicHistoryContent')
 const downloadCollectionStyles = compileSfcStyles('downloads/DownloadCollectionContent')
 const playlistTileStyles = compileSfcStyles('library/ClassicPlaylistTile')
 const playlistOverviewStyles = compileSfcStyles('library/ClassicPlaylistOverview')
@@ -209,11 +210,16 @@ describe('Classic shell and current page layout integration', () => {
       expect(queue.background).toBe('var(--am-color-background)')
       const surface = readLayout(collectionSurfaceStyles, ['.listen-queue__surface'], width)
       expect(surface.background).toBe('var(--am-color-surface-subtle)')
-      expect(surface.padding).toBe('var(--am-space-4) var(--am-space-3)')
+      expect(surface.padding).toBe('var(--am-space-2) var(--am-space-3) var(--am-space-4)')
       expect(surface['inline-size']).toBe('100%')
+      expect(
+        readLayout(downloadCollectionStyles, ['.download-collection__surface'], width).padding,
+      ).toBe('var(--am-space-2) var(--am-space-3) var(--am-space-4)')
       const catalogList = readLayout(catalogListStyles, ['.catalog-drawers'], width)
       expect(catalogList['--am-catalog-list-inline-padding']).toBe('var(--am-space-3)')
-      expect(catalogList.padding).toBe('var(--am-space-4) var(--am-catalog-list-inline-padding)')
+      expect(catalogList.padding).toBe(
+        'var(--am-space-2) var(--am-catalog-list-inline-padding) var(--am-space-4)',
+      )
       expect(
         readLayout(sharedStyles, ['.product-view[data-active-view=queue]'], width).padding,
       ).toBe('0')
@@ -332,16 +338,21 @@ describe('Classic shell and current page layout integration', () => {
         position: 'sticky',
         'inset-block-start': '0',
         'z-index': 'var(--am-z-sticky)',
-        'grid-template-areas': "'intro actions' 'states states'",
+        'grid-template-areas': "'session actions' 'states states'",
         'padding-block': 'var(--am-space-4) var(--am-space-2)',
         background: 'var(--am-color-surface-subtle)',
       })
       expect(
+        readLayout(catalogListHeaderStyles, ['.catalog-drawers__header[data-empty=true]'], width)[
+          'grid-template-areas'
+        ],
+      ).toBe("'session actions'")
+      expect(
         readLayout(catalogListStyles, ['.catalog-drawers'], width)['padding-block-start'],
       ).toBe('0')
       expect(
-        readLayout(catalogListHeaderStyles, ['.catalog-drawers__description'], width).display,
-      ).toBe('none')
+        readLayout(catalogListHeaderStyles, ['.catalog-drawers__intro'], width).display,
+      ).toBeUndefined()
     }
     expect(
       readLayout(catalogListHeaderStyles, ['.catalog-drawers__state-options > button'], 390)[
@@ -420,9 +431,7 @@ describe('Classic shell and current page layout integration', () => {
                 : `40px ${contentColumns}`
               : !hasSource
                 ? 'minmax(0, 1fr) auto'
-                : width > 960
-                  ? 'minmax(0, 1fr) minmax(160px, 240px) auto'
-                  : 'minmax(0, 1fr) minmax(0, 180px) auto',
+                : 'minmax(0, 1fr) minmax(0, auto) auto',
           )
         }
       }
@@ -430,6 +439,15 @@ describe('Classic shell and current page layout integration', () => {
         readLayout(topBarStyles, ['.product-top-bar__copy'], width)['text-align'],
       ).toBeUndefined()
       expect(readLayout(topBarStyles, ['.product-top-bar__source'], width).display).toBe('flex')
+      if (!isMobile) {
+        expect(
+          readLayout(
+            topBarStyles,
+            ['.product-top-bar__source :deep(.product-top-bar__source-context)'],
+            width,
+          )['max-inline-size'],
+        ).toBe(width > 960 ? '240px' : '180px')
+      }
     },
   )
 
@@ -452,7 +470,7 @@ describe('Classic shell and current page layout integration', () => {
     expect(layout['grid-template-areas']).toBe("'copy source actions'")
     expect(withoutSource['grid-template-areas']).toBe("'copy actions'")
     if (header <= 720) {
-      expect(layout['grid-template-columns']).toBe('minmax(4em, 1fr) minmax(0, 180px) auto')
+      expect(layout['grid-template-columns']).toBe('minmax(4em, 1fr) minmax(0, auto) auto')
     }
     expect(withoutSource['min-block-size']).toBe(layout['min-block-size'])
     expect(
@@ -467,10 +485,11 @@ describe('Classic shell and current page layout integration', () => {
       readLayout(sharedStyles, ['.tag-management__actions'], width),
       readLayout(downloadCollectionStyles, ['.download-collection__toolbar'], width),
       readLayout(sharedStyles, ['.classic-plugins__toolbar'], width),
+      ...(width > 768
+        ? [readLayout(catalogListHeaderStyles, ['.catalog-drawers__state-toolbar'], width)]
+        : []),
     ]
-    expect(reference['--am-collection-toolbar-inset-start']).toBe(
-      width <= 768 ? '0px' : 'var(--am-space-2)',
-    )
+    expect(reference['--am-collection-toolbar-inset-start']).toBe('var(--am-space-2)')
     for (const toolbar of toolbars) {
       expect(toolbar).toMatchObject({
         'min-block-size': reference['min-block-size'],
@@ -560,39 +579,91 @@ describe('Classic shell and current page layout integration', () => {
     ).toBe('auto 140px')
   })
 
-  it('reserves room before expansion and reveals the wider content during desktop collapse', () => {
+  it('uses an unclipped expand padding-box and rail-anchored collapse slide on desktop toggles', () => {
     const railMotion = '.music-app-shell--sidebar-transition'
-    const preparing = '.music-app-shell--preparing-sidebar-expansion'
     const content = '.music-app-shell__content'
-    const movingContent = `${railMotion} > ${content}`
+    const expandingContent = `${railMotion} > ${content}`
+    const rightExpandingContent = `${railMotion}[data-sidebar-side='right'] > ${content}`
     const railCollapse = `${railMotion}.music-app-shell--sidebar-collapsed`
     const collapsingContent = `${railCollapse} > ${content}`
-    const rightRailContent = `${railMotion}[data-sidebar-side='right'] > ${content}`
     const rightCollapsingContent = `${railCollapse}[data-sidebar-side='right'] > ${content}`
 
-    expect(readLayout(shellStyles, [preparing], 1384)['--am-size-sidebar']).toBe(
-      'var(--am-size-sidebar-collapsed)',
+    expect(readLayout(shellStyles, ['.music-app-shell__sidebar'], 1384).contain).toBe(
+      'layout style paint',
     )
     expect(readLayout(shellStyles, [railMotion], 1384).overflow).toBe('clip')
-    expect(readLayout(shellStyles, [content, movingContent], 1384)).toMatchObject({
-      'inline-size': 'calc(100cqi - var(--am-size-sidebar-expanded))',
+    const railDelta =
+      /^calc\(\s*var\(--am-size-sidebar-expanded\) - var\(--am-size-sidebar-collapsed\)\s*\)$/
+    expect(readLayout(shellStyles, [content, expandingContent], 1384)).toMatchObject({
+      'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'end',
+      'box-sizing': 'border-box',
+      '--am-shell-expand-inset-start': expect.stringMatching(railDelta),
+      'padding-inline-start': 'var(--am-shell-expand-inset-start)',
     })
-    expect(readLayout(shellStyles, [movingContent, collapsingContent], 1384)).toMatchObject({
+    expect(
+      readLayout(shellStyles, [content, expandingContent, rightExpandingContent], 1384),
+    ).toMatchObject({
+      'justify-self': 'start',
+      '--am-shell-expand-inset-end': expect.stringMatching(railDelta),
+      'padding-inline-start': '0',
+      'padding-inline-end': 'var(--am-shell-expand-inset-end)',
+    })
+    const collapsingLayout = readLayout(
+      shellStyles,
+      [content, expandingContent, collapsingContent],
+      1384,
+    )
+    expect(collapsingLayout).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'start',
-      'will-change': 'transform',
+      'padding-inline': '0',
     })
-    expect(readLayout(shellStyles, [movingContent, rightRailContent], 1384)['justify-self']).toBe(
-      'start',
+    expect(collapsingLayout['will-change']).toBeUndefined()
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers)',
+        ],
+        1384,
+      )['box-shadow'],
+    ).toBe('var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle)')
+    expect(
+      readLayout(
+        shellStyles,
+        [content, expandingContent, collapsingContent, rightCollapsingContent],
+        1384,
+      )['justify-self'],
+    ).toBe('end')
+    expect(readLayout(shellStyles, [content, expandingContent], 768)['inline-size']).toBeUndefined()
+    expect(
+      readLayout(shellStyles, [content, expandingContent], 1384, 1384, true)['inline-size'],
+    ).toBeUndefined()
+  })
+
+  it('avoids duplicate inline-size containers inside virtual grid cells and keeps plugin cards contained', () => {
+    expect(readLayout(queueRowStyles, ['.queue-track'], 1384).container).toBe(
+      'am-track-card / inline-size',
     )
     expect(
-      readLayout(shellStyles, [collapsingContent, rightCollapsingContent], 1384)['justify-self'],
-    ).toBe('end')
-    expect(readLayout(shellStyles, [content, movingContent], 768)['inline-size']).toBeUndefined()
+      readLayout(queueRowStyles, ['.queue-track', '.queue-track--virtual'], 1384).container,
+    ).toBe('none')
+    expect(readLayout(downloadRowStyles, ['.download-track'], 1384).container).toBe(
+      'am-track-card / inline-size',
+    )
     expect(
-      readLayout(shellStyles, [content, movingContent], 1384, 1384, true)['inline-size'],
-    ).toBeUndefined()
+      readLayout(downloadRowStyles, ['.download-track', '.download-track--virtual'], 1384)
+        .container,
+    ).toBe('none')
+    expect(readLayout(historyContentStyles, ['.history-record'], 1384).container).toBe(
+      'am-track-card / inline-size',
+    )
+    expect(
+      readLayout(historyContentStyles, ['.history-record', '.history-record--virtual'], 1384)
+        .container,
+    ).toBe('none')
+    expect(readLayout(sharedStyles, ['.classic-plugin-card'], 1384).contain).toBe('layout style')
   })
 
   it.each([

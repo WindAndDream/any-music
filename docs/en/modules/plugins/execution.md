@@ -44,4 +44,4 @@ These are versioned conservative limits, without minimum-device/mobile calibrati
 
 ## Verification boundary
 
-`pnpm check:plugin:vm` checks Profile/engine hashes and actual-engine, hostile-input, admission and Worker tests. Node Worker tests prove the built bootstrap runs in that host; they do not establish WebView CSP or native authority. Exact target admission follows [desktop delivery](desktop-delivery.md). See [acceptance](../../changes/acceptance/desktop-plugin-delivery.md) for the open checks. Changes to engine, bridge, Profile or budgets require reviewed hashes and matching acceptance.
+`pnpm check:plugin:vm` checks Profile/engine hashes and actual-engine, hostile-input, admission and Worker tests. Node Worker tests prove the built bootstrap runs in that host; they do not establish WebView CSP or native authority. Exact target admission follows [desktop delivery](desktop-delivery.md). See [acceptance](../../changes/acceptance/2026/12/desktop-plugin-delivery.md) for the open checks. Changes to engine, bridge, Profile or budgets require reviewed hashes and matching acceptance.

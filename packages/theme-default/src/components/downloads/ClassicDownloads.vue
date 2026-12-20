@@ -130,7 +130,6 @@ function toggleAllSelection(): void {
       :disabled="feature.availability.status !== 'available'"
     >
       <DownloadCollectionContent
-        :concurrency="state.concurrency"
         :mobile-layout="state.mobileLayout"
         hide-display
         :status="state.statusFilter"

@@ -65,6 +65,7 @@ commands.allow = [
   "get_download_directory",
   "choose_download_directory",
   "reset_download_directory",
+  "pick_local_file",
   "open_external",
   "login_capabilities",
   "plugin_package_install",

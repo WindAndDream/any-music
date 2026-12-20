@@ -1,4 +1,3 @@
-import { useVirtualizer } from '@tanstack/vue-virtual'
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
@@ -7,7 +6,11 @@ import type { MeasuredVirtualListOptions } from './use-measured-virtual-list'
 import { useVirtualItemMeasurements } from './use-virtual-item-measurements'
 import { useVirtualScrollContext } from './use-virtual-scroll-context'
 import { createVirtualRetainedRange } from './virtual-retained-range'
-import { createVirtualItemIndex, createVirtualRowGeometry } from './virtual-row-geometry'
+import {
+  createVirtualItemIndex,
+  createVirtualRowGeometry,
+  isSameVirtualRowGeometry,
+} from './virtual-row-geometry'
 
 export interface MeasuredVirtualGridOptions<T> extends MeasuredVirtualListOptions<T> {
   /** Resolved CSS Grid track count, including unused tracks in the final partial row. */
@@ -15,6 +18,10 @@ export interface MeasuredVirtualGridOptions<T> extends MeasuredVirtualListOption
   columnGap?: MaybeRefOrGetter<number>
   /** Bounded interaction leases at occurrence indexes; retaining a cell retains its logical row. */
   retainedIndexes?: MaybeRefOrGetter<readonly number[]>
+  /** Runs synchronously on width changes before height batching or layout invalidation. */
+  onBeforeWidthChange?: (width: number) => void
+  /** Pending scroll offset (e.g. from scroll anchoring) so target cells stay mounted on the same flush. */
+  scrollOffsetOverride?: MaybeRefOrGetter<number | undefined>
 }
 
 export interface MeasuredVirtualGridItem<T> extends FixedVirtualListItem<T> {
@@ -34,19 +41,25 @@ function sameRows(
   previous: ReturnType<typeof createVirtualRowGeometry>,
   next: ReturnType<typeof createVirtualRowGeometry>,
 ) {
-  if (previous === next) return true
-  if (
-    previous.count !== next.count ||
-    previous.columns !== next.columns ||
-    previous.totalSize !== next.totalSize
-  )
-    return false
-  for (let index = 0; index < next.rowCount; index++) {
-    const before = previous.getRow(index)!
-    const after = next.getRow(index)!
-    if (before.start !== after.start || before.size !== after.size) return false
+  return isSameVirtualRowGeometry(previous, next)
+}
+
+function createRowMembershipReader(keys: readonly (string | number)[], columnCount: number) {
+  const cache = new Map<number, string>()
+  return (rowIndex: number): string => {
+    let membership = cache.get(rowIndex)
+    if (membership === undefined) {
+      const start = rowIndex * columnCount
+      membership = JSON.stringify(
+        keys
+          .slice(start, start + columnCount)
+          .map((key) => JSON.stringify(key))
+          .toSorted(),
+      )
+      cache.set(rowIndex, membership)
+    }
+    return membership
   }
-  return true
 }
 
 /**
@@ -94,21 +107,9 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
   // Natural units stretch to their row maximum. Only a changed set of row siblings
   // invalidates that measurement; dropping every cached height on a reorder collapses
   // the scroll extent and lets the browser clamp scrollTop before landing can rebase.
-  const rowMembership = computed(() => {
-    const keys = index.value.keys
-    const columnCount = columns.value
-    const memberships: string[] = []
-    for (let start = 0; start < keys.length; start += columnCount)
-      memberships.push(
-        JSON.stringify(
-          keys
-            .slice(start, start + columnCount)
-            .map((key) => JSON.stringify(key))
-            .toSorted(),
-        ),
-      )
-    return memberships
-  })
+  const getRowMembership = computed(() =>
+    createRowMembershipReader(index.value.keys, columns.value),
+  )
   const context = useVirtualScrollContext(options)
   const layoutGeneration = computed(() =>
     JSON.stringify([toValue(options.layoutGeneration), columns.value, columnGap.value]),
@@ -117,6 +118,7 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
   const measurements = useVirtualItemMeasurements({
     context,
     layoutGeneration,
+    onBeforeWidthChange: options.onBeforeWidthChange,
     cacheLimit,
     getContentGeneration: (key) => {
       const position = index.value.indexOf(key)
@@ -124,7 +126,7 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
       const content = options.getContentGeneration(source.value[position]!, position)
       // A canonical JSON-array prefix preserves typed membership without serializing
       // potentially large caller content again on every bounded-cache lookup.
-      return `${rowMembership.value[Math.floor(position / columns.value)]}|${typeof content}:${content}`
+      return `${getRowMembership.value(Math.floor(position / columns.value))}|${typeof content}:${content}`
     },
   })
   const measuredWidth = computed<number>(
@@ -140,7 +142,7 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
   // Ingress/eviction at the estimate and changes below an existing maximum are not reflows.
   const rowSizing = computed<{
     identity: typeof index.value
-    memberships: readonly string[]
+    getMembership: (rowIndex: number) => string
     basis: typeof estimateBasis.value
     estimates: ReadonlyMap<number, number>
     sizes: ReadonlyMap<number, number>
@@ -166,11 +168,11 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
         // A move can regroup many already measured, now offscreen rows. Preserve their
         // last positional sizes as estimates until mounted cells provide current heights.
         // The old stretched size is never transferred as a measurement of a new cohort.
-        const currentMemberships = rowMembership.value
+        const currentMembership = getRowMembership.value
         for (const [rowIndex, size] of previous.sizes) {
           const firstKey = previous.identity.keys[rowIndex * columnCount]!
           const currentRow = Math.floor(identity.indexOf(firstKey)! / columnCount)
-          if (currentMemberships[currentRow] !== previous.memberships[rowIndex])
+          if (currentMembership(currentRow) !== previous.getMembership(rowIndex))
             estimates.set(rowIndex, size)
         }
         for (const rowIndex of estimates.keys()) {
@@ -206,7 +208,7 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
     const previousSizes = previous?.sizes
     return {
       identity,
-      memberships: sizes.size ? rowMembership.value : [],
+      getMembership: getRowMembership.value,
       basis,
       estimates,
       sizes:
@@ -226,7 +228,8 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
       rowGap: gap.value,
       paddingStart: paddingStart.value,
       paddingEnd: paddingEnd.value,
-      getRowSize: (rowIndex) => sizes.get(rowIndex) ?? estimate,
+      defaultRowSize: estimate,
+      rowSizes: sizes,
     })
     // New mounted cells (and bounded cache eviction) often confirm the existing estimate.
     // Keep semantic geometry stable in that case: measuring a new window is not a reflow.
@@ -336,64 +339,35 @@ export function useMeasuredVirtualGrid<T>(options: MeasuredVirtualGridOptions<T>
   })
   const ready = computed(() => context.metrics.value.ready)
   const listOffset = computed(() => context.metrics.value.listOffset)
-  const rowOptions = computed(() => {
-    const snapshot = rows.value
-    return {
-      count: snapshot.rowCount,
-      getItemKey: (position: number) => position,
-      estimateSize: (position: number) => snapshot.getRow(position)!.size,
-    }
-  })
   const rangeExtractor = computed(() =>
     createVirtualRetainedRange(toValue(options.retainedIndexes) ?? [], count.value, columns.value),
   )
-  const virtualizer = useVirtualizer<HTMLElement, HTMLElement>(
-    computed(() => ({
-      ...rowOptions.value,
-      enabled: ready.value && count.value > 0,
-      getScrollElement: () => context.scrollElement.value,
-      initialOffset: () => context.metrics.value.scrollOffset,
-      scrollMargin: listOffset.value,
-      gap: gap.value,
-      paddingStart: paddingStart.value,
-      paddingEnd: paddingEnd.value,
-      overscan: overscan.value,
-      rangeExtractor: rangeExtractor.value,
-      observeElementRect: (_instance, notify) =>
-        watch(
-          [() => context.metrics.value.viewportWidth, () => context.metrics.value.viewportHeight],
-          ([width, height]) => notify({ width, height }),
-          { immediate: true, flush: 'sync' },
-        ),
-      observeElementOffset: (_instance, notify) =>
-        watch(
-          () => context.metrics.value.scrollOffset,
-          (offset) => notify(offset, false),
-          { immediate: true, flush: 'sync' },
-        ),
-      scrollToFn: (offset, { adjustments = 0 }, instance) => {
-        const root = instance.scrollElement
-        if (
-          root &&
-          root === context.scrollElement.value &&
-          ready.value &&
-          root.scrollTop !== offset + adjustments
-        )
-          root.scrollTop = offset + adjustments
-      },
-    })),
-  )
-  // One bounded natural-height authority. Reset the engine's memoized row sizes when any
-  // actual geometry changes; scrolling alone does not rebuild rows or rescan all items.
-  watch(rows, () => virtualizer.value.measure(), { flush: 'sync' })
+  // Keep sparse row sizing/geometry synchronized across reorders and measurement commits.
+  watch(rows, () => {}, { flush: 'sync' })
+  // Resolve visible rows directly from the sparse O(log deviations) geometry so genuine
+  // natural-height changes never rebuild an O(rows) measurement table in the virtualizer.
   const virtualItems = computed<readonly MeasuredVirtualGridItem<T>[]>(() => {
-    void totalSize.value
-    if (!ready.value) return []
+    const overscanRows = overscan.value
     const snapshot = rows.value
-    return virtualizer.value.getVirtualItems().flatMap((item) => {
-      // Vue Virtual applies options in a queued watcher. A synchronous geometry reader
-      // can still see the previous range after columns change or results are filtered.
-      const row = snapshot.getRow(item.index)
+    if (!ready.value || !snapshot.rowCount) return []
+    const viewportHeight = context.metrics.value.viewportHeight
+    if (viewportHeight <= 0) return []
+    const scrollOffset = toValue(options.scrollOffsetOverride) ?? context.metrics.value.scrollOffset
+    const localStart = scrollOffset - listOffset.value
+    const startRow = snapshot.findRowAtOffset(localStart)
+    if (!startRow) return []
+    const lastIndex = snapshot.rowCount - 1
+    let endIndex = startRow.index
+    const limit = localStart + viewportHeight
+    while (endIndex < lastIndex && snapshot.getRow(endIndex)!.end < limit) endIndex++
+    const indexes = rangeExtractor.value({
+      startIndex: startRow.index,
+      endIndex,
+      overscan: overscanRows,
+      count: snapshot.rowCount,
+    })
+    return indexes.flatMap((rowIndex) => {
+      const row = snapshot.getRow(rowIndex)
       if (!row) return []
       return Array.from({ length: row.endIndex - row.startIndex }, (_, offset) =>
         geometry.value.getItem(row.startIndex + offset)!,

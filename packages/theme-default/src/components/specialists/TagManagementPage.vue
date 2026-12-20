@@ -58,7 +58,7 @@ const modalOpen = computed(
       </SlidingView>
     </TagManagementOverview>
     <ClassicPageOverlays :modal-open="modalOpen">
-      <template v-if="mobileLayout" #source>
+      <template #source>
         <span
           class="product-top-bar__queue-count"
           :aria-label="`标签管理共 ${state.allTagOptions.length} 个标签`"

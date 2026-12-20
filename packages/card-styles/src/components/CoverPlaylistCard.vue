@@ -121,6 +121,7 @@ defineEmits<{
   inline-size: 100%;
   min-inline-size: 0;
   color: var(--am-color-text);
+  contain: layout style;
 }
 .am-cover-playlist--readonly :is(.am-cover-playlist__art, .am-cover-playlist__name) {
   cursor: default;

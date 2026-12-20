@@ -190,6 +190,7 @@ const selectionLabel = computed(
   border-radius: var(--am-radius-card);
   background: var(--am-color-surface);
   color: var(--am-color-text);
+  contain: layout style;
   transition:
     border-color var(--am-motion-fast),
     background-color var(--am-motion-fast),
@@ -231,6 +232,7 @@ const selectionLabel = computed(
   max-block-size: var(--am-track-card-artwork-max-height, 200px);
   padding: 0;
   overflow: hidden;
+  contain: layout style paint;
   border: 0;
   border-radius: var(--am-radius-artwork, 8px);
   background: transparent;

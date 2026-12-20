@@ -55,7 +55,7 @@ const reorderStyle = computed(() =>
   <div
     class="queue-track list__cell"
     :data-am-continuity-item="track.id"
-    :class="{ 'queue-track--dragging': dragging }"
+    :class="{ 'queue-track--dragging': dragging, 'queue-track--virtual': virtualPlacement }"
     :data-mobile-columns="mobileColumns"
     :data-queue-drop-kind="virtualPlacement ? undefined : 'track'"
     :data-queue-drop-id="virtualPlacement ? undefined : track.id"
@@ -120,6 +120,10 @@ const reorderStyle = computed(() =>
   display: grid;
   min-inline-size: 0;
   position: relative;
+}
+/* VirtualGridCell already owns the am-track-card inline-size container; avoid double containment. */
+.queue-track--virtual {
+  container: none;
 }
 .queue-track--dragging {
   z-index: 2;

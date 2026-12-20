@@ -1,5 +1,4 @@
-import { useVirtualizer } from '@tanstack/vue-virtual'
-import { computed, toValue, watch } from 'vue'
+import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import type { FixedVirtualListItem, FixedVirtualListOptions } from './use-fixed-virtual-list'
@@ -8,8 +7,7 @@ import type { VirtualItemGeneration } from './use-virtual-item-measurements'
 import { useVirtualScrollContext } from './use-virtual-scroll-context'
 import { createVirtualListGeometry } from './virtual-list-geometry'
 import { createVirtualRetainedRange } from './virtual-retained-range'
-import { createVirtualItemIndex } from './virtual-row-geometry'
-import { createVirtualRowGeometry } from './virtual-row-geometry'
+import { createVirtualItemIndex, createVirtualRowGeometry } from './virtual-row-geometry'
 
 export interface MeasuredVirtualListOptions<T> extends Omit<
   FixedVirtualListOptions<T>,
@@ -60,102 +58,71 @@ export function useMeasuredVirtualList<T>(options: MeasuredVirtualListOptions<T>
         : options.getContentGeneration(source.value[position]!, position)
     },
   })
-  const totalSize = computed(() => {
+  const measuredSizes = computed(() => {
+    const identity = index.value
     const estimate = estimatedItemSize.value
-    let size =
-      count.value * estimate +
-      Math.max(0, count.value - 1) * gap.value +
-      paddingStart.value +
-      paddingEnd.value
+    const sizes = new Map<number, number>()
     for (const [key, height] of measurements.heights.value) {
-      if (index.value.indexOf(key) !== undefined) size += height - estimate
+      const position = identity.indexOf(key)
+      if (position !== undefined && height !== estimate) sizes.set(position, height)
     }
-    return nonnegative(size, 'total list size')
+    return sizes
   })
+  const rows = computed(() =>
+    createVirtualRowGeometry({
+      count: count.value,
+      columns: 1,
+      rowGap: gap.value,
+      paddingStart: paddingStart.value,
+      paddingEnd: paddingEnd.value,
+      defaultRowSize: estimatedItemSize.value,
+      rowSizes: measuredSizes.value,
+    }),
+  )
+  const totalSize = computed(() => rows.value.totalSize)
   const ready = computed(() => context.metrics.value.ready)
-  const geometry = computed(() => {
-    const keys = index.value.keys
-    const estimate = estimatedItemSize.value
-    return createVirtualListGeometry(
-      index.value,
-      createVirtualRowGeometry({
-        count: count.value,
-        columns: 1,
-        rowGap: gap.value,
-        paddingStart: paddingStart.value,
-        paddingEnd: paddingEnd.value,
-        getRowSize: (position) => measurements.getHeight(keys[position]!) ?? estimate,
-      }),
-    )
-  })
+  const geometry = computed(() => createVirtualListGeometry(index.value, rows.value))
   const rangeExtractor = computed(() =>
     createVirtualRetainedRange(toValue(options.retainedIndexes) ?? [], count.value),
   )
   const listOffset = computed(() => context.metrics.value.listOffset)
-  const itemOptions = computed(() => {
-    const keys = index.value.keys
-    const estimate = estimatedItemSize.value
-    return {
-      getItemKey: (position: number) => keys[position]!,
-      estimateSize: (position: number) => measurements.getHeight(keys[position]!) ?? estimate,
-    }
-  })
-  const virtualizer = useVirtualizer<HTMLElement, HTMLElement>(
-    computed(() => ({
-      ...itemOptions.value,
-      count: count.value,
-      enabled: ready.value && count.value > 0,
-      getScrollElement: () => context.scrollElement.value,
-      initialOffset: () => context.metrics.value.scrollOffset,
-      scrollMargin: listOffset.value,
-      gap: gap.value,
-      paddingStart: paddingStart.value,
-      paddingEnd: paddingEnd.value,
-      overscan: overscan.value,
-      rangeExtractor: rangeExtractor.value,
-      observeElementRect: (_instance, notify) =>
-        watch(
-          [() => context.metrics.value.viewportWidth, () => context.metrics.value.viewportHeight],
-          ([width, height]) => notify({ width, height }),
-          { immediate: true, flush: 'sync' },
-        ),
-      observeElementOffset: (_instance, notify) =>
-        watch(
-          () => context.metrics.value.scrollOffset,
-          (offset) => notify(offset, false),
-          { immediate: true, flush: 'sync' },
-        ),
-      scrollToFn: (offset, { adjustments = 0 }, instance) => {
-        const root = instance.scrollElement
-        if (
-          root &&
-          root === context.scrollElement.value &&
-          ready.value &&
-          root.scrollTop !== offset + adjustments
-        )
-          root.scrollTop = offset + adjustments
-      },
-    })),
-  )
-  // The bounded cache is the sole height authority. Never feed measureElement/resizeItem:
-  // those retain a second visited-item map in the engine. One reset per committed batch
-  // rebuilds engine geometry from current estimates/cache, including evictions and shrinking.
-  // Semantic anchor compensation is opt-in through the shared geometry; this foundation
-  // never invents a scroll write.
-  watch([measurements.revision, estimatedItemSize], () => virtualizer.value.measure(), {
-    flush: 'sync',
-  })
+  // Resolve visible rows directly from sparse O(log deviations) geometry; bounded cache
+  // remains the sole height authority with no O(N) rebuilds on natural-height commits.
   const virtualItems = computed<readonly FixedVirtualListItem<T>[]>(() => {
-    void totalSize.value
-    if (!ready.value) return []
-    return virtualizer.value.getVirtualItems().map((item) => ({
-      key: item.key as FixedVirtualListItem<T>['key'],
-      index: item.index,
-      item: source.value[item.index]!,
-      start: item.start - listOffset.value,
-      end: item.end - listOffset.value,
-      size: item.size,
-    }))
+    const overscanItems = overscan.value
+    const snapshot = rows.value
+    if (!ready.value || !snapshot.rowCount) return []
+    const viewportHeight = context.metrics.value.viewportHeight
+    if (viewportHeight <= 0) return []
+    const localStart = context.metrics.value.scrollOffset - listOffset.value
+    const startRow = snapshot.findRowAtOffset(localStart)
+    if (!startRow) return []
+    const lastIndex = snapshot.rowCount - 1
+    let endIndex = startRow.index
+    const limit = localStart + viewportHeight
+    while (endIndex < lastIndex && snapshot.getRow(endIndex)!.end < limit) endIndex++
+    const indexes = rangeExtractor.value({
+      startIndex: startRow.index,
+      endIndex,
+      overscan: overscanItems,
+      count: snapshot.rowCount,
+    })
+    const keys = index.value.keys
+    const items = source.value
+    return indexes.flatMap((position) => {
+      const row = snapshot.getRow(position)
+      if (!row) return []
+      return [
+        {
+          key: keys[position]!,
+          index: position,
+          item: items[position]!,
+          start: row.start,
+          end: row.end,
+          size: row.size,
+        },
+      ]
+    })
   })
   return { context, count, totalSize, virtualItems, measurements, geometry }
 }

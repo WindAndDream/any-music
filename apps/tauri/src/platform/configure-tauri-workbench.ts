@@ -16,6 +16,7 @@ import { nativeDownloadScheduler } from './native-download-scheduler'
 import { createNativeHttpClient } from './native-http'
 import { nativePackagePreview, nativePluginAuthority } from './native-plugin-authority'
 import { configureSourceAccountSelection } from './native-plugin-authority'
+import { pickNativeLocalFile } from './pick-local-file'
 import { createTauriPlaylistCoverCache } from './playlist-cover-cache'
 import { prepareNativeMedia } from './prepare-native-media'
 import { createProductStorage } from './product-storage'
@@ -147,6 +148,7 @@ export async function configureTauriWorkbench(): Promise<void> {
       requireRuntimeCapability(capabilities.media, '媒体播放')
       return prepareNativeMedia(source)
     },
+    pickLocalFile: capabilities.form === 'desktop' ? pickNativeLocalFile : undefined,
     saveBlob: async (blob, fileName) => {
       requireRuntimeCapability(capabilities.nativeSave, '保存文件')
       if (capabilities.form === 'mobile' && blob.size > 32 * 1024 * 1024)

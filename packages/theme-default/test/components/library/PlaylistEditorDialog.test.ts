@@ -30,7 +30,10 @@ vi.mock('@any-music/ui/components/DialogPages.vue', () => ({
   }),
 }))
 
-function mountEditor(existing?: MusicPlaylist) {
+function mountEditor(
+  existing?: MusicPlaylist,
+  extraActions: Partial<UiThemeFeatureMap['playlists']['actions']> = {},
+) {
   const playlists = shallowRef<MusicPlaylist[]>(existing ? [existing] : [])
   const name = shallowRef(existing?.name ?? '新歌单')
   let finish!: () => void
@@ -59,6 +62,7 @@ function mountEditor(existing?: MusicPlaylist) {
           setNameDraft: (value: string) => {
             name.value = value
           },
+          ...extraActions,
         },
       }) as unknown as UiThemeFeatureMap['playlists'],
   )
@@ -118,6 +122,39 @@ describe('playlist editor', () => {
       )
       await nextTick()
       expect(await enter('tags')).toBe('[name=playlist-tag]')
+    } finally {
+      f.view.unmount()
+    }
+  })
+
+  it('uses pickCoverFile button in create mode and surfaces picker errors', async () => {
+    const pickCoverFile = vi
+      .fn<() => Promise<File | null>>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('文件选择窗口已打开。'))
+    const f = mountEditor(undefined, { pickCoverFile })
+    try {
+      const uploadButton = findCatalogElement(
+        f.view.root,
+        (node) => node.tag === 'button' && node.props['aria-label'] === '上传歌单封面',
+      )
+      expect(
+        f.view.root
+          .querySelectorAll('[aria-label="上传歌单封面"]')
+          .filter((node) => node.tag === 'input'),
+      ).toHaveLength(0)
+
+      dispatchCatalogEvent(uploadButton, 'onClick', false)
+      await nextTick()
+      await nextTick()
+      expect(pickCoverFile).toHaveBeenCalledTimes(1)
+      expect(f.view.root.textContent).not.toContain('文件选择窗口已打开。')
+
+      dispatchCatalogEvent(uploadButton, 'onClick', false)
+      await nextTick()
+      await nextTick()
+      expect(pickCoverFile).toHaveBeenCalledTimes(2)
+      expect(f.view.root.textContent).toContain('文件选择窗口已打开。')
     } finally {
       f.view.unmount()
     }

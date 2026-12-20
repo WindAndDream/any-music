@@ -1,4 +1,4 @@
-import { nextTick, onScopeDispose, readonly, shallowRef, toValue, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, readonly, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { retainNativeScrollAnchor as suppressNativeAnchor } from '../native-scroll-anchor'
@@ -24,7 +24,12 @@ export interface VirtualScrollAnchorGeometry {
 }
 
 export interface VirtualScrollAnchorOptions {
-  context: ReturnType<typeof useVirtualScrollContext>
+  context: Pick<
+    ReturnType<typeof useVirtualScrollContext>,
+    'metrics' | 'scrollElement' | 'refresh'
+  > & {
+    syncScrollOffset?: () => void
+  }
   geometry: MaybeRefOrGetter<VirtualScrollAnchorGeometry>
   enabled?: MaybeRefOrGetter<boolean>
   /** Advance for intentional scroll resets/navigation, together with the new collection. */
@@ -57,6 +62,8 @@ function isScrollKey(event: Event) {
 export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
   const anchor = shallowRef<VirtualScrollAnchor | undefined>()
   const pending = shallowRef(false)
+  const pendingCapture = shallowRef<CapturedAnchor | undefined>()
+  const pendingTicket = shallowRef(0)
   let baseline: CapturedAnchor | undefined
   let generation = 0
   let disposed = false
@@ -65,17 +72,53 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
   let suspensionLeases = 0
   let suspensionGeneration = 0
 
+  function resolveOffset(
+    captured: CapturedAnchor,
+    geometry: VirtualScrollAnchorGeometry,
+    listOffset: number,
+  ): number | undefined {
+    let target: { item: VirtualScrollAnchorItem; offset: number } | undefined
+    for (const candidate of captured.candidates) {
+      const index = geometry.indexOf(candidate.key)
+      const item = index === undefined ? undefined : geometry.getItem(index)
+      if (item) {
+        target = { item, offset: candidate.offset }
+        break
+      }
+    }
+    // If the occurrence and its immediate neighbors disappeared together, retain the
+    // nearest logical position. The fallback is bounded and deterministic, not a scan.
+    if (!target && geometry.count) {
+      const original = captured.candidates[0]!
+      const item = geometry.getItem(Math.min(original.index, geometry.count - 1))
+      if (item) target = { item, offset: original.offset }
+    }
+    const offset = target ? Math.max(0, listOffset + target.item.start + target.offset) : undefined
+    return offset !== undefined && Number.isFinite(offset) ? offset : undefined
+  }
+
+  const pendingScrollOffset = computed(() => {
+    const captured = pendingCapture.value
+    if (!captured) return undefined
+    const root = options.context.scrollElement.value
+    const metrics = options.context.metrics.value
+    if (!root || root !== captured.root || !metrics.ready || !(toValue(options.enabled) ?? true))
+      return undefined
+    return resolveOffset(captured, toValue(options.geometry), metrics.listOffset)
+  })
+
   function cancelPending() {
     generation++
     pending.value = false
+    pendingCapture.value = undefined
   }
 
   function captureFrom(
     geometry: VirtualScrollAnchorGeometry,
     root: HTMLElement,
     origin: number,
+    scrollOffset = root.scrollTop,
   ): CapturedAnchor | undefined {
-    const scrollOffset = root.scrollTop
     const localOffset = scrollOffset - origin
     // Before/after this surface, preserve the caller's surrounding content instead of
     // inventing an anchor in a list that does not contain the viewport's leading edge.
@@ -92,19 +135,24 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     return { root, scrollOffset, candidates }
   }
 
-  function capture() {
+  function capture(useMetricsScroll = false) {
     const metrics = options.context.metrics.value
     const root = options.context.scrollElement.value
     baseline =
       root && metrics.ready && (toValue(options.enabled) ?? true)
-        ? captureFrom(toValue(options.geometry), root, metrics.listOffset)
+        ? captureFrom(
+            toValue(options.geometry),
+            root,
+            metrics.listOffset,
+            useMetricsScroll ? metrics.scrollOffset : root.scrollTop,
+          )
         : undefined
     anchor.value = baseline?.candidates[0]
   }
 
-  function cancel() {
+  function cancel(useMetricsScroll = false) {
     cancelPending()
-    capture()
+    capture(useMetricsScroll)
   }
 
   /** Deliberate multi-render navigation owns scroll until its bounded handoff completes. */
@@ -121,65 +169,81 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     }
   }
 
-  function suspendThroughRender() {
-    cancel()
+  function suspendThroughRender(useMetricsScroll = false) {
+    cancel(useMetricsScroll)
     suspended = true
     const ticket = ++suspensionGeneration
     void nextTick(() => {
       if (disposed || ticket !== suspensionGeneration) return
       suspended = false
-      capture()
+      capture(useMetricsScroll)
     })
   }
+
+  // Ensure a post-flush tick exists whenever compensation is queued so nextTick runs after
+  // all same-tick post watchers (including context hide/root replacement) complete.
+  watch(pendingTicket, () => {}, { flush: 'post' })
 
   function schedule() {
     if (pending.value || !baseline || suspensionLeases) return
     const captured = baseline
     const ticket = ++generation
     pending.value = true
+    pendingCapture.value = captured
+    pendingTicket.value = ticket
     void nextTick(() => {
       if (disposed || ticket !== generation) return
-      pending.value = false
+      const offset = pendingScrollOffset.value
       const root = options.context.scrollElement.value
       const metrics = options.context.metrics.value
       if (
         !root ||
         root !== captured.root ||
         !metrics.ready ||
-        !(toValue(options.enabled) ?? true) ||
-        // Covers scrollbar/programmatic/native adjustments that precede their scroll event.
-        root.scrollTop !== captured.scrollOffset
+        !(toValue(options.enabled) ?? true)
       ) {
+        pending.value = false
+        pendingCapture.value = undefined
         capture()
         return
       }
-      const geometry = toValue(options.geometry)
-      let target: { item: VirtualScrollAnchorItem; offset: number } | undefined
-      for (const candidate of captured.candidates) {
-        const index = geometry.indexOf(candidate.key)
-        const item = index === undefined ? undefined : geometry.getItem(index)
-        if (item) {
-          target = { item, offset: candidate.offset }
-          break
+      if (offset === undefined || offset === captured.scrollOffset) {
+        // The anchored item did not move. Skip forcing a synchronous layout read of scrollTop.
+        pending.value = false
+        pendingCapture.value = undefined
+        capture(true)
+        return
+      }
+      // Covers scrollbar/programmatic/native adjustments that precede their scroll event.
+      // When shrinking extent causes the browser to clamp scrollTop to maxScroll, continue
+      // compensating instead of mistaking browser clamping for a user scroll.
+      const currentScrollTop = root.scrollTop
+      if (currentScrollTop !== captured.scrollOffset) {
+        const maxScroll =
+          Number.isFinite(root.scrollHeight) && Number.isFinite(root.clientHeight)
+            ? Math.max(0, root.scrollHeight - root.clientHeight)
+            : undefined
+        const browserClamped =
+          maxScroll !== undefined &&
+          captured.scrollOffset > maxScroll &&
+          Math.abs(currentScrollTop - maxScroll) <= 1
+        if (!browserClamped) {
+          pending.value = false
+          pendingCapture.value = undefined
+          capture()
+          return
         }
       }
-      // If the occurrence and its immediate neighbors disappeared together, retain the
-      // nearest logical position. The fallback is bounded and deterministic, not a scan.
-      if (!target && geometry.count) {
-        const original = captured.candidates[0]!
-        const item = geometry.getItem(Math.min(original.index, geometry.count - 1))
-        if (item) target = { item, offset: original.offset }
-      }
-      if (target) {
-        const offset = Math.max(0, metrics.listOffset + target.item.start + target.offset)
-        if (Number.isFinite(offset) && root.scrollTop !== offset) {
-          writing = true
-          try {
-            root.scrollTop = offset
-          } finally {
-            writing = false
-          }
-        }
+      writing = true
+      try {
+        if (currentScrollTop !== offset) root.scrollTop = offset
+        // Sync metrics.scrollOffset before paint so virtualized views never paint a blank frame
+        // while waiting for the asynchronous DOM scroll event.
+        options.context.syncScrollOffset?.()
+      } finally {
+        writing = false
+        pending.value = false
+        pendingCapture.value = undefined
       }
       capture()
     })
@@ -217,7 +281,7 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
   watch(
     [() => toValue(options.geometry), () => options.context.metrics.value.listOffset],
     () => {
-      if (suspended || suspensionLeases || !baseline) capture()
+      if (suspended || suspensionLeases || !baseline) capture(suspended)
       else schedule()
     },
     { flush: 'sync' },
@@ -226,11 +290,15 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
     () => options.context.metrics.value.scrollOffset,
     () => {
       if (writing) capture()
-      else suspendThroughRender()
+      else suspendThroughRender(true)
     },
     { flush: 'sync' },
   )
-  watch(() => toValue(options.resetKey), suspendThroughRender, { flush: 'sync' })
+  watch(
+    () => toValue(options.resetKey),
+    () => suspendThroughRender(false),
+    { flush: 'sync' },
+  )
   onScopeDispose(() => {
     disposed = true
     cancelPending()
@@ -240,5 +308,13 @@ export function useVirtualScrollAnchor(options: VirtualScrollAnchorOptions) {
 
   // An explicit recapture supersedes earlier compensation just like cancellation; callers
   // must not receive an old queued write after choosing a new semantic baseline.
-  return { anchor: readonly(anchor), pending: readonly(pending), capture: cancel, cancel, suspend }
+  const reset = () => cancel(false)
+  return {
+    anchor: readonly(anchor),
+    pending: readonly(pending),
+    pendingScrollOffset,
+    capture: reset,
+    cancel: reset,
+    suspend,
+  }
 }

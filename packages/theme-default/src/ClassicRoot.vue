@@ -56,6 +56,13 @@ const downloadedCount = computed(
 )
 const collectionSummary = computed(() => {
   const id = props.features.shell.state.activeViewId
+  if (id === 'catalog' && !(mobileLayout.value && props.features.catalog.state.activeDrawerId))
+    return {
+      label: '发现',
+      count: props.features.catalog.state.drawers?.length ?? 0,
+      unit: '个音乐列表',
+      shortUnit: '个',
+    }
   if (id === 'playlists')
     return {
       label: '我的歌单',
@@ -196,11 +203,16 @@ function SettingsView() {
     <ActivePage />
     <template
       v-if="
-        ['catalog', 'queue', 'favorites', 'history', 'playlists'].includes(
-          features.shell.state.activeViewId,
-        ) ||
-        (['downloads', 'tags', 'plugins'].includes(features.shell.state.activeViewId) &&
-          mobileLayout)
+        [
+          'catalog',
+          'queue',
+          'favorites',
+          'history',
+          'playlists',
+          'downloads',
+          'tags',
+          'plugins',
+        ].includes(features.shell.state.activeViewId)
       "
       #source
     >
@@ -216,12 +228,12 @@ function SettingsView() {
         v-else-if="features.shell.state.activeViewId === 'downloads'"
         :concurrency="features.downloads.state.concurrency"
         :downloaded-count="downloadedCount"
-        compact
+        :compact="mobileLayout"
       />
       <PluginSummary
         v-else-if="features.shell.state.activeViewId === 'plugins'"
         :items="features.plugins.state.items"
-        compact
+        :compact="mobileLayout"
       />
       <div
         ref="sourceTarget"
@@ -247,6 +259,7 @@ function SettingsView() {
         :state="trackList.state"
         :actions="trackList.actions"
         :availability="trackList.availability"
+        :preview-track-title="features.shell.state.activeViewId === 'catalog'"
         @queue="
           trackList.state.queuedTrackIds.includes($event)
             ? features.queue.actions.remove([$event])

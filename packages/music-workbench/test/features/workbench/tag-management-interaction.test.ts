@@ -267,22 +267,25 @@ function mount(
   }
 }
 
-it('hides the mobile heading and description while updating the top-bar count and selection summary', async () => {
-  const view = mount(classic, true)
-  expect(view.root.textContent).not.toContain('创建和整理标签，让音乐归类更轻松。')
-  expect(view.element('标签管理共 2 个标签').textContent).toContain('个')
-  expect(view.root.textContent).toContain('共 2')
-  expect(view.root.textContent).toContain('已选 0 · 共 2')
-  const create = view.button('创建')
-  expect(create.textContent.trim()).toBe('创建')
-  expect(create.parent).toBe(view.element('标签类型').parent)
-  expect(create.parent?.children.at(-1)).toBe(create)
-  await view.click('创建')
-  view.editor.actions.setCreateNameDraft('现场')
-  view.editor.actions.createTag()
-  await nextTick()
-  expect(view.element('标签管理共 3 个标签').textContent).toContain('3')
-})
+it.each([false, true])(
+  'hides the content heading and description while updating the top-bar count and selection summary (mobile: %s)',
+  async (mobileLayout) => {
+    const view = mount(classic, mobileLayout)
+    expect(view.root.textContent).not.toContain('创建和整理标签，让音乐归类更轻松。')
+    expect(view.element('标签管理共 2 个标签').textContent).toContain('个')
+    expect(view.root.textContent).toContain('共 2')
+    expect(view.root.textContent).toContain('已选 0 · 共 2')
+    const create = view.button('创建')
+    expect(create.textContent.trim()).toBe('创建')
+    expect(create.parent).toBe(view.element('标签类型').parent)
+    expect(create.parent?.children.at(-1)).toBe(create)
+    await view.click('创建')
+    view.editor.actions.setCreateNameDraft('现场')
+    view.editor.actions.createTag()
+    await nextTick()
+    expect(view.element('标签管理共 3 个标签').textContent).toContain('3')
+  },
+)
 
 describe('Classic tag directory', () => {
   it('slides the result pane in both directions and keeps the switch mounted', async () => {
@@ -555,7 +558,7 @@ describe('Classic tag directory', () => {
 
   it('opens tag details normally and exposes checkboxes only in operator mode', async () => {
     const view = mount(classic)
-    expect(view.root.textContent).toContain('标签管理')
+    expect(view.element('标签管理共 2 个标签').textContent).toContain('2')
     expect(() => view.element('选择标签 通勤')).toThrow()
     await view.activate('查看标签 通勤')
     expect(view.root.textContent).toContain('关联音乐 · 2 首')

@@ -504,6 +504,7 @@ export function useLocalMusicLibrary() {
   function updatePlaylist(
     playlistId: string,
     updater: (playlist: MusicPlaylist) => MusicPlaylist,
+    persist = schedulePersist,
   ): void {
     const index = playlists.value.findIndex(({ id }) => id === playlistId)
     if (index < 0) throw new AppError('not-found', '找不到歌单。')
@@ -511,7 +512,7 @@ export function useLocalMusicLibrary() {
     const updated = updater(playlist)
     if (updated === playlist) return
     playlists.value = playlists.value.with(index, updated)
-    schedulePersist()
+    persist()
   }
 
   function schedulePersist(): void {
@@ -682,22 +683,29 @@ export function useLocalMusicLibrary() {
       }))
     },
     reorderPlaylistTracks(playlistId: string, ids: readonly string[]): void {
-      updatePlaylist(playlistId, (playlist) => {
-        const known = new Set(playlist.trackIds)
-        const requested = [...new Set(ids)].filter((id) => known.has(id))
-        const requestedIds = new Set(requested)
-        const trackIds = [...requested, ...playlist.trackIds.filter((id) => !requestedIds.has(id))]
-        if (
-          trackIds.length === playlist.trackIds.length &&
-          trackIds.every((id, index) => id === playlist.trackIds[index])
-        )
-          return playlist
-        return {
-          ...playlist,
-          trackIds,
-          updatedAtMs: Date.now(),
-        }
-      })
+      updatePlaylist(
+        playlistId,
+        (playlist) => {
+          const known = new Set(playlist.trackIds)
+          const requested = [...new Set(ids)].filter((id) => known.has(id))
+          const requestedIds = new Set(requested)
+          const trackIds = [
+            ...requested,
+            ...playlist.trackIds.filter((id) => !requestedIds.has(id)),
+          ]
+          if (
+            trackIds.length === playlist.trackIds.length &&
+            trackIds.every((id, index) => id === playlist.trackIds[index])
+          )
+            return playlist
+          return {
+            ...playlist,
+            trackIds,
+            updatedAtMs: Date.now(),
+          }
+        },
+        persistNow,
+      )
     },
     profile: readonly(profile),
     historyLimit: readonly(historyLimit),

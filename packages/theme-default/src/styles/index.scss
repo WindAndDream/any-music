@@ -36,6 +36,31 @@
     scrollbar-gutter: auto;
   }
 
+  @media (width > 768px) and (prefers-reduced-motion: no-preference) {
+    // Discover scrolls inside .classic-catalog__view (with overflow: clip on .classic-catalog).
+    // Move the shell's expand rail-delta inset into .classic-catalog__view so animating Discover
+    // cards stay unclipped across the rail region as the sidebar expands.
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content:has(> .am-workspace-surface > .classic-catalog) {
+      padding-inline: 0;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      .classic-catalog__view {
+      box-sizing: border-box;
+      padding-inline: var(--am-shell-expand-inset-start, 0px) var(--am-shell-expand-inset-end, 0px);
+    }
+
+    // Extend subtle page surfaces across the expand padding region so no seam appears beside
+    // the expanding rail while cards glide into their final narrow layout.
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers) {
+      box-shadow: var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle);
+    }
+  }
+
   .product-reopen {
     position: fixed;
     inset-block-start: 50%;

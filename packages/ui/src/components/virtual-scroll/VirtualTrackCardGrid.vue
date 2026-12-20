@@ -1,8 +1,11 @@
 <script setup lang="ts" generic="T">
-import { computed, effectScope, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, effectScope, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
-import { useSidebarCollapseGridMotion } from '../../composables/use-sidebar-collapse-grid-motion'
+import {
+  sidebarTransitionKey,
+  useSidebarGridMotion,
+} from '../../composables/use-sidebar-grid-motion'
 import { useMeasuredVirtualGrid } from '../../composables/virtual-scroll/use-measured-virtual-grid'
 import type { MeasuredVirtualGridItem } from '../../composables/virtual-scroll/use-measured-virtual-grid'
 import { useVirtualGridCssLayout } from '../../composables/virtual-scroll/use-virtual-grid-css-layout'
@@ -59,6 +62,7 @@ const itemsElement = useTemplateRef<HTMLElement>('gridElement')
 // Width is published by the shared context; no additional resize observer is installed here.
 const width = shallowRef(0)
 const interactionIndexes = shallowRef<readonly number[]>([])
+const pendingScrollOffset = shallowRef<number | undefined>()
 const layoutGeneration = computed(() =>
   JSON.stringify([
     props.layout,
@@ -89,11 +93,18 @@ const result = useMeasuredVirtualGrid({
   overscan: () => props.overscan ?? 2,
   cacheLimit: props.cacheLimit,
   retainedIndexes: () => [...(props.retainedIndexes ?? []), ...interactionIndexes.value],
+  scrollOffsetOverride: () => pendingScrollOffset.value,
+  onBeforeWidthChange: (nextWidth) => {
+    width.value = nextWidth
+    css.refresh()
+  },
 })
-useSidebarCollapseGridMotion({
+const sidebarTransition = inject(sidebarTransitionKey, undefined)
+useSidebarGridMotion({
   element: itemsElement,
   scrollElement: () => props.scrollElement,
   getLayout: () => ({ width: result.context.metrics.value.listWidth, ...css.layout.value }),
+  hasKeyedColumnMotion: true,
 })
 const anchor = useVirtualScrollAnchor({
   context: result.context,
@@ -101,6 +112,13 @@ const anchor = useVirtualScrollAnchor({
   enabled: () => props.anchor ?? false,
   resetKey: () => props.anchorResetKey,
 })
+watch(
+  anchor.pendingScrollOffset,
+  (value) => {
+    pendingScrollOffset.value = value
+  },
+  { immediate: true, flush: 'sync' },
+)
 const retention = shallowRef<ReturnType<typeof useVirtualItemRetention>>()
 const interactionGeneration = shallowRef(0)
 watch(
@@ -154,7 +172,9 @@ const motion = useVirtualGridMoveTransition({
     layoutGeneration: props.layoutGeneration,
     layout: props.layout,
   })),
-  enabled: () => props.animate && result.context.metrics.value.ready,
+  // Sidebar transitions run unified viewport-coordinate FLIP across both same-column and
+  // column-crossing layouts; suspend grid-local FLIP during that window to avoid double motion.
+  enabled: () => props.animate && result.context.metrics.value.ready && !sidebarTransition?.value,
 })
 // Kept separate from CSS reading so geometry publishes before layout-dependent natural reads.
 watch(

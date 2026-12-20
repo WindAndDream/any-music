@@ -37,20 +37,10 @@ function contentGeneration({ entry, track }: HistoryRow) {
     state.platformNames.get(track.source.pluginId),
   ])
 }
-const intro = computed(() =>
-  history.arrangement.value === 'platform'
-    ? '勾选音乐源批量操作播放记录，点击平台卡片查看历史。'
-    : '回顾听过的音乐，每次播放都会单独记录。',
-)
 </script>
 
 <template>
   <ClassicCollectionSurface
-    title="播放历史"
-    count-unit="条"
-    :total-count="history.rows.value.length"
-    :intro="intro"
-    :mobile-layout="feature.state.mobileLayout"
     :detail="Boolean(activePlatform)"
     :empty="!history.visible.value.length"
   >
@@ -147,8 +137,12 @@ const intro = computed(() =>
           :popover-key="presentation.actionOpenerId.value"
           animate
         >
-          <template #default="{ item: { entry, track } }">
-            <div class="history-record list__cell" :data-am-continuity-item="entry.id">
+          <template #default="{ item: { entry, track }, virtualPlacement }">
+            <div
+              class="history-record list__cell"
+              :class="{ 'history-record--virtual': virtualPlacement }"
+              :data-am-continuity-item="entry.id"
+            >
               <TrackRow
                 :selectable="history.operatorOpen.value"
                 :track="track"
@@ -184,5 +178,9 @@ const intro = computed(() =>
   container: am-track-card / inline-size;
   display: grid;
   min-inline-size: 0;
+}
+/* VirtualGridCell already owns the am-track-card inline-size container; avoid double containment. */
+.history-record--virtual {
+  container: none;
 }
 </style>

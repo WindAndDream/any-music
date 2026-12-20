@@ -76,7 +76,10 @@ const track = (id: string): Track => ({
 })
 const quality = { id: 'standard', label: '标准', rank: 1 }
 
-function mount(loadedTracks: readonly Track[] = [track('one')]) {
+function mount(
+  loadedTracks: readonly Track[] = [track('one')],
+  runtimeOverrides: Partial<Parameters<typeof configureWorkbenchRuntime>[0]> = {},
+) {
   vi.stubGlobal('document', {
     activeElement: null,
     addEventListener: vi.fn(),
@@ -150,6 +153,7 @@ function mount(loadedTracks: readonly Track[] = [track('one')]) {
       subscriptions.push({ listener, unsubscribe })
       return unsubscribe
     },
+    ...runtimeOverrides,
   })
   const factories = [
     vi.spyOn(libraryFactory, 'useLocalMusicLibrary'),
@@ -916,5 +920,28 @@ describe('Classic root remounts with one business controller', () => {
     expect(c.workspace.drawers.value[0]!.tracks.map((entry) => entry.id)).toEqual(['one'])
     expect(f.search).toHaveBeenCalledOnce()
     expect(f.resolveMedia).not.toHaveBeenCalled()
+  })
+
+  it('forwards runtime pickLocalFile to playlist cover and import actions only when provided', async () => {
+    const withoutPicker = mount()
+    expect(withoutPicker.fixture.features.value.playlists.actions.pickCoverFile).toBeUndefined()
+    expect(withoutPicker.fixture.features.value.playlists.actions.pickImportFile).toBeUndefined()
+    withoutPicker.unmount()
+
+    const cover = new File([new Uint8Array([1])], 'cover.png', { type: 'image/png' })
+    const json = new File(['{}'], 'list.json', { type: 'application/json' })
+    const pickLocalFile = vi
+      .fn<NonNullable<Parameters<typeof configureWorkbenchRuntime>[0]['pickLocalFile']>>()
+      .mockResolvedValueOnce(cover)
+      .mockResolvedValueOnce(json)
+    const withPicker = mount([track('one')], { pickLocalFile })
+    await expect(
+      withPicker.fixture.features.value.playlists.actions.pickCoverFile?.(),
+    ).resolves.toBe(cover)
+    await expect(
+      withPicker.fixture.features.value.playlists.actions.pickImportFile?.(),
+    ).resolves.toBe(json)
+    expect(pickLocalFile).toHaveBeenNthCalledWith(1, 'playlist-cover')
+    expect(pickLocalFile).toHaveBeenNthCalledWith(2, 'playlist-json')
   })
 })

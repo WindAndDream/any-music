@@ -14,6 +14,7 @@ These proposals describe available directions. Select a small batch and put its 
 | Local users and private libraries | [Host-owned local users and verified bindings](local-users.md)                |
 | Independent service extensions    | [Optional accounts, sync, sharing, reports and backups](optional-services.md) |
 | Web and services deployment       | [Headless host and Web entry](web-host.md)                                    |
+| Public Web verification           | [Chrome acceptance on deployed HTTPS](web-deployed-https-acceptance.md)       |
 | Large-data storage responsiveness | [Nonblocking library persistence](nonblocking-library-persistence.md)         |
 | Product quality and expansion     | [Product improvements](product-improvements.md)                               |
 | Plugin media and publishing       | [External plugin expansion](external-plugin-expansion.md)                     |

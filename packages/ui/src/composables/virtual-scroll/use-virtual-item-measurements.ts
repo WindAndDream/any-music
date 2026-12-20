@@ -11,11 +11,15 @@ export interface VirtualItemMeasurementsOptions {
   context: ReturnType<typeof useVirtualScrollContext>
   /** Density, typography or other caller-owned layout changes, in addition to measured width. */
   layoutGeneration?: MaybeRefOrGetter<VirtualItemGeneration>
+  /** Runs synchronously on width changes before deciding between width batching and layout clear. */
+  onBeforeWidthChange?: (width: number) => void
   /** Undefined means the occurrence no longer exists. Include title/tags/expansion changes. */
   getContentGeneration: (key: VirtualItemKey) => VirtualItemGeneration | undefined
   /** Maximum remembered natural heights, including mounted occurrences. Default: 512. */
   cacheLimit?: number
 }
+
+const HEIGHT_EPSILON = 0.05
 
 interface HeightEntry {
   content: VirtualItemGeneration
@@ -23,6 +27,10 @@ interface HeightEntry {
 }
 interface MeasurementJob {
   read: () => number | undefined
+  commit: (height: number) => { changed: boolean; reflow: boolean } | undefined
+}
+interface DirectMeasurementJob {
+  height: number
   commit: (height: number) => { changed: boolean; reflow: boolean } | undefined
 }
 
@@ -41,10 +49,12 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
   const disposers = new Map<VirtualItemKey, () => void>()
   const elementDisposers = new Map<HTMLElement, () => void>()
   const pending = new Map<HTMLElement, MeasurementJob>()
+  const pendingDirect = new Map<HTMLElement, DirectMeasurementJob>()
   const refreshers = new Set<() => void>()
   const widthReaders = new Set<() => MeasurementJob | undefined>()
   let disposed = false
   let scheduled = false
+  let directScheduled = false
 
   function publish(reflow = false) {
     // Publish height authority and its cause atomically. Newly mounted measurements still
@@ -56,10 +66,24 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
   }
   function flush() {
     scheduled = false
-    if (disposed) return
+    if (disposed || !pending.size) return
     const batch = [...pending.values()]
     pending.clear()
     commitBatch(batch)
+  }
+  function flushDirect() {
+    directScheduled = false
+    if (disposed || !pendingDirect.size) return
+    const batch = [...pendingDirect.values()]
+    pendingDirect.clear()
+    let changed = false
+    let reflow = false
+    for (const job of batch) {
+      const result = job.commit(job.height)
+      changed = result?.changed || changed
+      reflow = result?.reflow || reflow
+    }
+    if (changed) publish(reflow)
   }
   function commitBatch(batch: readonly MeasurementJob[], replaceWidth = false) {
     // Complete every geometry read before notifying Vue/the virtualizer of any size changes.
@@ -97,6 +121,23 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
     scheduled = true
     void nextTick(flush)
   }
+  function scheduleDirect(element: HTMLElement, job: DirectMeasurementJob) {
+    pending.delete(element)
+    pendingDirect.set(element, job)
+    if (directScheduled) return
+    directScheduled = true
+    queueMicrotask(flushDirect)
+  }
+
+  if (options.onBeforeWidthChange) {
+    watch(
+      () => (context.metrics.value.ready ? context.metrics.value.listWidth : undefined),
+      (width, previous) => {
+        if (width !== undefined && width !== previous) options.onBeforeWidthChange!(width)
+      },
+      { flush: 'sync' },
+    )
+  }
 
   // Hidden zero-width reports do not replace the last usable layout. Root replacement and
   // width/density changes discard old heights; returning to a previous width cannot revive them.
@@ -114,6 +155,7 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
         next[1] !== previous[1] ||
         next[2] !== previous[2]
       ) {
+        pendingDirect.clear()
         // Geometry invalidates immediately. Motion can wait for this width's natural
         // measurements instead of animating both the temporary estimates and the result.
         isWidthMeasurementPending.value =
@@ -211,6 +253,7 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
     }
     const readWidth = () => {
       pending.delete(element)
+      pendingDirect.delete(element)
       return createJob()
     }
     widthReaders.add(readWidth)
@@ -220,10 +263,12 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
     }
     let subscriptionRoot: HTMLElement | null | undefined
     let releaseSubscription: (() => void) | undefined
+    let hasNativeBorderBoxObserver = false
     function unsubscribe() {
       releaseSubscription?.()
       releaseSubscription = undefined
       subscriptionRoot = undefined
+      hasNativeBorderBoxObserver = false
     }
     const stop = watch(
       [
@@ -244,10 +289,39 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
           unsubscribe()
           const release = observeVirtualElement(element, ([entry]) => {
             // Width changes trigger both the container and cell observers. The container
-            // usually already read this cell; only a different natural height needs a job.
-            const height = entry?.borderBoxSize?.[0]?.blockSize
-            if (height === undefined || height !== observedHeight) measure()
+            // usually already read this cell; only a different natural height needs a commit.
+            const box = entry?.borderBoxSize?.[0]
+            if (box) {
+              const height = box.blockSize
+              const inlineSize = box.inlineSize
+              if (!(inlineSize > 0 && Number.isFinite(height) && height > 0)) return
+              const current = context.metrics.value
+              const currentLayout = toValue(options.layoutGeneration)
+              const currentContent = options.getContentGeneration(key)
+              if (
+                observedHeight !== undefined &&
+                Math.abs(height - observedHeight) <= HEIGHT_EPSILON &&
+                lastMeasurement?.root === context.scrollElement.value &&
+                lastMeasurement.width === current.listWidth &&
+                lastMeasurement.layout === currentLayout &&
+                lastMeasurement.content === currentContent
+              ) {
+                pending.delete(element)
+                return
+              }
+              const job = createJob()
+              if (job) scheduleDirect(element, { height, commit: job.commit })
+              return
+            }
+            measure()
           })
+          const view = element.ownerDocument.defaultView
+          // Native ResizeObserver with borderBoxSize automatically delivers initial and
+          // width-changed sizes right after the browser's own layout pass (zero forced layout).
+          hasNativeBorderBoxObserver =
+            release !== undefined &&
+            typeof view?.ResizeObserverEntry === 'function' &&
+            'borderBoxSize' in view.ResizeObserverEntry.prototype
           // Local capture covers delayed image loads even without ResizeObserver.
           element.addEventListener('load', measure, true)
           refreshers.add(measure)
@@ -263,8 +337,14 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
           lastMeasurement.width !== width ||
           lastMeasurement.layout !== layout ||
           lastMeasurement.content !== content
-        )
+        ) {
+          if (
+            hasNativeBorderBoxObserver &&
+            (observedHeight === undefined || lastMeasurement?.width !== width)
+          )
+            return
           measure()
+        }
       },
       { immediate: true, flush: 'post' },
     )
@@ -275,6 +355,7 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
       unsubscribe()
       widthReaders.delete(readWidth)
       pending.delete(element)
+      pendingDirect.delete(element)
       if (disposers.get(key) === dispose) disposers.delete(key)
       if (elementDisposers.get(element) === dispose) elementDisposers.delete(element)
     }
@@ -287,6 +368,7 @@ export function useVirtualItemMeasurements(options: VirtualItemMeasurementsOptio
     disposed = true
     for (const dispose of disposers.values()) dispose()
     pending.clear()
+    pendingDirect.clear()
     cache.clear()
     publish()
     isWidthMeasurementPending.value = false

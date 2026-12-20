@@ -24,7 +24,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "65ed28fbc0cda6bb47d00e2263c49db460583871f4839ab08c42fae4d8c57c8c"
+          "content": "0924120b1a2689256176d088036989ba6f51b1cb6cf075264ac1cd2f2d636241"
         }
       ]
     },
@@ -42,7 +42,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "82101999d2eb2b0f411e61df94eab340361bc8577a3a83d3261642e1290b8b18"
+          "content": "85b8eb2462411550de1a097cbefa87e1518db2462a89fd45e1e97c9dcf59ceed"
         }
       ]
     },
@@ -60,7 +60,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0a50bb15ec53b7296d3e2da180c98f4acd28ae4dbcfee4ab6f65812b40dcf647"
+          "content": "2a215dc12fe2fc0dc789264ada7e13c20d17c2b6fdd84f0311d47bff1aed4c64"
         }
       ]
     },
@@ -295,7 +295,7 @@
     {
       "type": "library",
       "name": "vite",
-      "version": "8.2.2",
+      "version": "8.2.4",
       "licenses": [
         {
           "license": {

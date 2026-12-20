@@ -1,6 +1,6 @@
 [package]
 name = "any-music-tauri"
-version = "0.2.1"
+version = "0.3.0"
 description = "Any Music desktop and mobile runtime"
 publish = false
 edition.workspace = true

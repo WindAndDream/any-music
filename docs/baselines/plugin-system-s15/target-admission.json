@@ -1,15 +1,15 @@
 {
-  "date": "2026-10-19T11:08:19.763Z",
+  "date": "2026-12-09T09:29:33.139Z",
   "os": "windows",
   "arch": "x86_64",
-  "osBuild": "10.0.26200",
-  "webview": "155.0.4283.62",
+  "osBuild": "10.0.26300",
+  "webview": "158.0.4370.61",
   "resources": {
-    "launcher.js": "add9b738a395a223aa60a409ddbc24c0a4863a0e66e30057610056278d0ed731",
-    "worker.js": "cb62f7399919c1ff1a26b7cb16a4e1489a6314b268559adfc09050cf64460353",
-    "nativeHost": "227a4b527096c0d5eefcb24dc7e677b88a50a01d8e2976683a7fbf17ec074c4e"
+    "launcher.js": "aa47b18e3f948b4ac9208ab2f9b4261d6aa64b305da6d12c4a5c3ae156c1afea",
+    "worker.js": "5decd8470a3cb51e82f71a2bd34365728a17bafe853c0236afd2e043078e10bd",
+    "nativeHost": "9353098026da18b7cf4bf1c9fc551a128591ea23b2ab1e7f2176ddb9b3fb6588"
   },
-  "profileHash": "f238d186b463b5a4db3f0f3672709ce5fb2ea230a09576237692e04db82b1fde",
+  "profileHash": "ccec9d23283bd9fcf31572499461d81371e3e42d669015c08e196c71041497b3",
   "accepted": true,
   "scope": "S15 Windows catalog/command delivery; minimum VM profile",
   "evidence": "desktop-acceptance.json",

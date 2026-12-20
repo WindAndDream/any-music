@@ -109,16 +109,14 @@ const filterCount = computed(() => {
 })
 const importInput = useTemplateRef<HTMLInputElement>('importInput')
 const controls = useTemplateRef<HTMLElement>('controls')
+const pickingImport = shallowRef(false)
 const importMessage = shallowRef('')
 const importError = shallowRef('')
 const offsetElements = computed(() =>
   [controls.value, grid.value?.parentElement].filter((element) => element != null),
 )
 const activity = usePresentationActivity()
-async function importPlaylist(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
+async function runImport(file?: File) {
   if (!file || !available() || state.value.transferBusy) return
   const current = activity.checkpoint()
   importError.value = ''
@@ -130,18 +128,36 @@ async function importPlaylist(event: Event) {
     if (current()) importError.value = playlistEditorErrorMessage(cause)
   }
 }
+async function importPlaylist(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  await runImport(file)
+}
+async function triggerImport() {
+  if (!available() || state.value.transferBusy || pickingImport.value) return
+  const pick = props.feature.actions.pickImportFile
+  if (!pick) {
+    importInput.value?.click()
+    return
+  }
+  const current = activity.checkpoint()
+  pickingImport.value = true
+  importError.value = ''
+  importMessage.value = ''
+  try {
+    const file = await pick()
+    if (current() && file) await runImport(file)
+  } catch (cause) {
+    if (current()) importError.value = playlistEditorErrorMessage(cause)
+  } finally {
+    if (current()) pickingImport.value = false
+  }
+}
 </script>
 
 <template>
-  <ClassicCollectionSurface
-    title="我的歌单"
-    :total-count="state.playlists.length"
-    count-unit="个"
-    intro="把喜欢的音乐收进自己的歌单，长按封面调整顺序。"
-    :mobile-layout="state.mobileLayout"
-    :detail="false"
-    :empty="!collection.visible.value.length"
-  >
+  <ClassicCollectionSurface :detail="false" :empty="!collection.visible.value.length">
     <template #controls>
       <div ref="controls" class="playlist-overview__controls">
         <div
@@ -151,14 +167,15 @@ async function importPlaylist(event: Event) {
           <button
             type="button"
             class="playlist-overview__import"
-            :disabled="!available() || state.transferBusy"
-            @click="importInput?.click()"
+            :disabled="!available() || state.transferBusy || pickingImport"
+            @click="triggerImport"
           >
             <AppIcon name="arrow-down" :size="16" />{{
-              state.transferBusy ? '处理中…' : '导入歌单'
+              state.transferBusy || pickingImport ? '处理中…' : '导入歌单'
             }}
           </button>
           <input
+            v-if="!feature.actions.pickImportFile"
             ref="importInput"
             hidden
             type="file"
@@ -184,6 +201,7 @@ async function importPlaylist(event: Event) {
       v-if="!collection.visible.value.length"
       icon="playlist"
       :title="state.playlists.length ? '没有匹配的歌单' : '还没有歌单'"
+      focus-title
       >{{
         state.playlists.length
           ? '调整筛选条件，找到想听的歌单。'

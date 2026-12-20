@@ -207,11 +207,10 @@ describe('classic plugin collection controls', () => {
       unmount()
     }
   })
-  it('shows source counts, category tabs, the shared toolbar and the host import action', async () => {
+  it('shows category tabs, the shared toolbar and the host import action without an in-content heading', async () => {
     const feature = createFeature()
     const { root, unmount } = mountCatalogComponent(ClassicPlugins, { feature })
-    const heading = findCatalogElement(root, (node) => node.tag === 'h2')
-    expect(heading.textContent).toContain('内置 2 个·外置 1 个')
+    expect(root.querySelector('h2')).toBeNull()
     expect(root.textContent).toContain('已选 0 · 共 3')
     expect(button(root, '筛选插件')).toBeDefined()
     await click(root, '导入')
