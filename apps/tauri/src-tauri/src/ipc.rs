@@ -74,6 +74,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         system::download_directory::get_download_directory,
         system::download_directory::choose_download_directory,
         system::download_directory::reset_download_directory,
+        system::file_picker::pick_local_file,
         system::external::open_external,
         system::external::login_capabilities,
         crate::isolation::plugin_probe_relay

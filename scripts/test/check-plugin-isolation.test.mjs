@@ -31,7 +31,7 @@ const fixture = () => ({
 
 test('the actual registry has complete AppManifest coverage and exact main authority', () => {
   const commands = inspectIsolationConfig()
-  assert.equal(commands.length, 75)
+  assert.equal(commands.length, 76)
   for (const command of [
     'runtime_capabilities',
     'discard_account_draft',
@@ -51,6 +51,7 @@ test('the actual registry has complete AppManifest coverage and exact main autho
     'get_download_directory',
     'choose_download_directory',
     'reset_download_directory',
+    'pick_local_file',
     'open_qr_login',
     'plugin_package_current_preview',
     'plugin_package_pick_preview',

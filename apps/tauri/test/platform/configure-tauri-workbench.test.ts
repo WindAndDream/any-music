@@ -236,6 +236,20 @@ describe('native capability driven composition', () => {
       message: '下载目录不可用，请在设置中重新选择目录。',
       cause: '下载目录不可用，请在设置中重新选择目录。',
     })
+    expect(runtime.pickLocalFile).toBeUndefined()
+  })
+
+  it('injects the native local file picker on desktop runtimes', async () => {
+    host.invoke.mockResolvedValue({
+      form: 'desktop',
+      externalPlugins: 'none',
+      accountTransport: 'unavailable',
+      media: 'unavailable',
+      nativeSave: 'unavailable',
+    })
+    await configureTauriWorkbench()
+    const runtime = host.configure.mock.calls[0]![0]
+    expect(typeof runtime.pickLocalFile).toBe('function')
   })
 })
 

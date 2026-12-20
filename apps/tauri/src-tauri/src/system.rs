@@ -6,5 +6,6 @@ pub(crate) mod download;
 pub(crate) mod download_directory;
 pub(crate) mod download_scheduler;
 pub(crate) mod external;
+pub(crate) mod file_picker;
 #[cfg(any(mobile, test))]
 pub(crate) mod lifecycle;
