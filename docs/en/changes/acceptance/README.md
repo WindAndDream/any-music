@@ -25,6 +25,7 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 | [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md)   | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times         |
 | [Sidebar collapse content flash](2026/12/sidebar-collapse-content-flash.md) | Live Tauri/Userscript collapse stability across scrolled and top-of-list sections |
 | [Compact section headers](2026/12/compact-section-headers.md)               | Live Tauri/Userscript visual check of top-bar badges and section spacing          |
+| [Tauri desktop playlist file picker](2026/12/tauri-playlist-file-picker.md) | Live Tauri Windows check of Upload Cover and Import Playlist native file dialogs  |
 
 ## Passed
 
