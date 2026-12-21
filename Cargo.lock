@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "any-music-tauri"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "am-plugin-net",
  "am-plugin-package",
