@@ -4,6 +4,44 @@
 @use './catalog';
 @use './library';
 
+@keyframes am-shell-surface-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes am-shell-collapse-gutter {
+  from {
+    transform: translateX(
+      calc(var(--am-shell-collapse-align, -100%) + var(--am-shell-collapse-from, 0px))
+    );
+  }
+  to {
+    transform: translateX(var(--am-shell-collapse-align, -100%));
+  }
+}
+
+@keyframes am-shell-control-expand {
+  from {
+    transform: translateX(var(--am-shell-control-from, 0px));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes am-shell-control-collapse {
+  from {
+    transform: translateX(var(--am-shell-control-from, 0px));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 // Classic presentation; tokens, resets and host controls remain in UI.
 :where(.am-theme-default) {
   // 跨端产品工作台只负责布局契约；覆盖宿主页还是嵌入原生 WebView 由 presentation 决定。
@@ -37,9 +75,10 @@
   }
 
   @media (width > 768px) and (prefers-reduced-motion: no-preference) {
-    // Discover scrolls inside .classic-catalog__view (with overflow: clip on .classic-catalog).
-    // Move the shell's expand rail-delta inset into .classic-catalog__view so animating Discover
-    // cards stay unclipped across the rail region as the sidebar expands.
+    // Discover scrolls inside .catalog-page--lists or .catalog-page__tracks-scroll (with
+    // overflow: clip on .classic-catalog). Move the shell's expand rail-delta inset into the
+    // actual scroll container while preserving its own outer padding so animating cards and
+    // surface edges glide unclipped across the rail region with zero settle reflow.
     .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
       > .music-app-shell__content:has(> .am-workspace-surface > .classic-catalog) {
       padding-inline: 0;
@@ -47,17 +86,200 @@
 
     .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
       > .music-app-shell__content
-      .classic-catalog__view {
+      :is(
+        .classic-catalog__view.catalog-page--lists,
+        .catalog-page--tracks > .catalog-page__tracks-scroll
+      ) {
       box-sizing: border-box;
-      padding-inline: var(--am-shell-expand-inset-start, 0px) var(--am-shell-expand-inset-end, 0px);
+      padding-inline: calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-start, 0px))
+        calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-end, 0px));
     }
 
-    // Extend subtle page surfaces across the expand padding region so no seam appears beside
-    // the expanding rail while cards glide into their final narrow layout.
     .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
       > .music-app-shell__content
-      :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers) {
-      box-shadow: var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle);
+      .catalog-page--tracks
+      > .catalog-page__sticky-header {
+      margin-inline: var(--am-shell-expand-inset-start, 0px) var(--am-shell-expand-inset-end, 0px);
+    }
+
+    // Inner page wrappers use overflow-x: clip for tab/view slides. Temporarily unclip them
+    // while the shell itself clips overhang so FLIP-animating cards and GPU surface strips
+    // glide smoothly across the rail-delta region without getting sliced off.
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      :is(
+        .listen-queue,
+        .listen-queue__content,
+        .listen-queue__results,
+        .download-collection,
+        .download-collection__results,
+        .classic-plugins__category-viewport,
+        .sliding-view,
+        .catalog-drawers__stage
+      ) {
+      overflow-x: visible;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      .catalog-page--tracks
+      .catalog-drawer {
+      overflow: visible;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      :is(
+        .listen-queue__view:not(.listen-queue__view--detail) > .listen-queue__surface,
+        .listen-queue__view--detail .listen-queue__results,
+        .download-collection__surface,
+        .catalog-drawers,
+        .catalog-page--tracks .catalog-drawer
+      ) {
+      position: relative;
+      isolation: isolate;
+    }
+
+    // Expand: animate a GPU-composited solid-color strip across the rail-delta inset so the
+    // rail-adjacent edge of the gray surface shrinks in lockstep with the expanding sidebar
+    // (preserving the outer page gutter, zero per-frame layout, zero end-frame snap).
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(
+        .listen-queue__view:not(.listen-queue__view--detail) > .listen-queue__surface,
+        .listen-queue__view--detail .listen-queue__results,
+        .download-collection__surface,
+        .catalog-drawers,
+        .catalog-page--tracks .catalog-drawer
+      )::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline-start: var(--am-shell-surface-inset-start, auto);
+      inset-inline-end: var(--am-shell-surface-inset-end, auto);
+      inline-size: calc(var(--am-shell-rail-travel, var(--am-shell-rail-delta)) + 2px);
+      background: var(--am-color-surface-subtle);
+      pointer-events: none;
+      transform-origin: var(--am-shell-surface-origin, calc(100% - 2px) 50%);
+      animation: am-shell-surface-shrink var(--am-shell-rail-duration, var(--am-motion-normal))
+        var(--am-ease-emphasized) forwards;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(.classic-plugins__toolbar, .tag-management__actions, .playlist-overview__actions) {
+      position: relative;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(
+        .listen-queue__view:not(.listen-queue__view--detail) .queue-view-controls,
+        .download-collection__toolbar,
+        .catalog-drawers__state-toolbar,
+        .classic-plugins__toolbar,
+        .tag-management__actions,
+        .playlist-overview__actions,
+        .queue-platform-heading,
+        .playlist-track-heading,
+        .catalog-page--tracks > .catalog-page__sticky-header
+      )::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0 -1px;
+      inset-inline-start: var(--am-shell-surface-inset-start, auto);
+      inset-inline-end: var(--am-shell-surface-inset-end, auto);
+      inline-size: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
+      border-block-end: 1px solid var(--am-color-border);
+      pointer-events: none;
+      transform-origin: var(--am-shell-toolbar-origin, 100% 50%);
+      animation: am-shell-surface-shrink var(--am-shell-rail-duration, var(--am-motion-normal))
+        var(--am-ease-emphasized) forwards;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(
+        .listen-queue__view:not(.listen-queue__view--detail) .queue-view-controls,
+        .download-collection__toolbar,
+        .catalog-drawers__state-toolbar
+      )::before {
+      background: var(--am-color-surface-subtle);
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed)
+      > .music-app-shell__content
+      :is(
+        .queue-platform-heading,
+        .playlist-track-heading,
+        .catalog-page--tracks > .catalog-page__sticky-header
+      )::before {
+      inset-block: 0;
+      background: var(--am-color-surface);
+      box-shadow: var(--am-shadow-control);
+    }
+
+    // Collapse: keep the scroll container anchored to the far edge and glide a solid page-gutter
+    // mask beside the retracting sidebar so both edges of the gray surface transition smoothly.
+    .music-app-shell.music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed
+      > .music-app-shell__content
+      :is(
+        .listen-queue__view:not(.listen-queue__view--detail) > .listen-queue__surface,
+        .listen-queue__view--detail .listen-queue__results,
+        .download-collection__surface,
+        .catalog-drawers,
+        .catalog-page--tracks .catalog-drawer
+      )::after {
+      content: '';
+      position: absolute;
+      z-index: calc(var(--am-z-sticky) + 1);
+      inset-block: 0;
+      inset-inline-start: var(--am-shell-collapse-edge, 0%);
+      inline-size: calc(var(--am-catalog-page-padding) + 2px);
+      background: var(--am-color-background);
+      pointer-events: none;
+      animation: am-shell-collapse-gutter var(--am-shell-rail-duration, var(--am-motion-normal))
+        var(--am-ease-emphasized) forwards;
+    }
+
+    // Keep rail-adjacent toolbar and sticky-header controls moving smoothly with the sidebar edge.
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      :is(
+        .queue-view-controls__arrangement,
+        .download-collection__tabs,
+        .catalog-drawers__states,
+        .classic-plugins__filters,
+        .tag-management__actions > :first-child,
+        .catalog-page__back,
+        .catalog-page__context-title
+      ) {
+      --am-shell-control-from: var(--am-shell-control-start-from, 0px);
+      animation-name: var(--am-shell-control-start-play, none);
+      animation-duration: var(--am-shell-rail-duration, var(--am-motion-normal));
+      animation-timing-function: var(--am-ease-emphasized);
+      animation-fill-mode: forwards;
+    }
+
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      :is(
+        .queue-view-controls__actions,
+        .download-collection__display,
+        .catalog-drawers__title-actions,
+        .classic-plugins__import,
+        .tag-management__create,
+        .playlist-overview__actions,
+        .catalog-page__actions,
+        .catalog-page__context-summary
+      ) {
+      --am-shell-control-from: var(--am-shell-control-end-from, 0px);
+      animation-name: var(--am-shell-control-end-play, none);
+      animation-duration: var(--am-shell-rail-duration, var(--am-motion-normal));
+      animation-timing-function: var(--am-ease-emphasized);
+      animation-fill-mode: forwards;
     }
   }
 

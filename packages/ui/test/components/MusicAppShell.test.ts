@@ -63,7 +63,9 @@ function mountShell(sidebarSide: 'left' | 'right') {
               ? '248px'
               : name === '--am-size-sidebar-collapsed'
                 ? '72px'
-                : '',
+                : name === '--am-motion-normal'
+                  ? '220ms'
+                  : '',
         }),
         requestAnimationFrame(callback: FrameRequestCallback) {
           frames.set(++frameId, callback)
@@ -232,6 +234,43 @@ describe('MusicAppShell responsive drawer motion', () => {
     await nextTick()
     expect(view.isSidebarAnimated()).toBe(false)
     expect(view.getSidebarTransition()).toBeUndefined()
+  })
+
+  it('publishes proportional rail travel and duration on mid-flight reversals and clears them at settle', async () => {
+    const view = mountShell('left')
+    let sidebarWidth = 72
+    Object.assign(view.sidebar, {
+      getBoundingClientRect: () => ({ width: sidebarWidth }),
+    })
+    view.props.sidebarCollapsed = true
+    await nextTick()
+    view.runAnimationFrames()
+    await nextTick()
+
+    const expand = createTransition()
+    view.getAnimations.mockReturnValue([expand])
+    view.props.sidebarCollapsed = false
+    await nextTick()
+    // Full travel from rest omits inline travel/duration overrides so CSS defaults apply.
+    expect(view.shell.props.style).toBeUndefined()
+
+    // Reverse halfway through expansion (sidebar at 160px -> target 72px = 88px / 176px = 50%).
+    sidebarWidth = 160
+    const collapse = createTransition()
+    view.getAnimations.mockReturnValue([collapse])
+    view.props.sidebarCollapsed = true
+    await nextTick()
+    expect(view.shell.props.style).toEqual({
+      '--am-shell-rail-travel': '88px',
+      '--am-shell-rail-duration': '110ms',
+    })
+
+    view.runAnimationFrames()
+    collapse.finish()
+    await Promise.resolve()
+    await nextTick()
+    expect(view.isSidebarAnimated()).toBe(false)
+    expect(view.shell.props.style).toBeUndefined()
   })
 
   it('animates mobile open/close, tolerates quick reversals and clears motion after its own slide', async () => {

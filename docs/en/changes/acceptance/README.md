@@ -11,22 +11,23 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 
 ## Awaiting acceptance
 
-| Scope                                                                       | Next check                                                                        |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Release 0.3.0](2026/12/release-0-3-0.md)                                   | Candidate build matrix and maintainer and tester acceptance                       |
-| [Userscript themes](2026/11/theme-userscript.md)                            | Current installed production bundle and physical input                            |
-| [Windows themes](2026/11/theme-windows.md)                                  | Physical input and real system dialogs                                            |
-| [Android themes](2026/10/theme-android.md)                                  | Broader devices, configurations and longer sessions                               |
-| [Library virtual lists](2026/11/virtual-library-lists.md)                   | Individual consumer check before staging or production activation                 |
-| [Catalog virtual lists](2026/11/virtual-catalog-lists.md)                   | Real paging, input and Windows host/child handoff                                 |
-| [Desktop plugins](2026/12/desktop-plugin-delivery.md)                       | Interactive native rollback/file dialogs and actual OS installer registration     |
-| [Desktop source authentication](2026/11/desktop-source-gateways.md)         | Live declarative gateway and account-bound pagination                             |
-| [Android release](2026/10/android-release.md)                               | Signed-release transport, physical minimum-device and channel checks              |
-| [Android audio and playback](2026/10/android-audio.md)                      | Ducking, calls, physical routes and broader devices                               |
-| [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md)   | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times         |
-| [Sidebar collapse content flash](2026/12/sidebar-collapse-content-flash.md) | Live Tauri/Userscript collapse stability across scrolled and top-of-list sections |
-| [Compact section headers](2026/12/compact-section-headers.md)               | Live Tauri/Userscript visual check of top-bar badges and section spacing          |
-| [Tauri desktop playlist file picker](2026/12/tauri-playlist-file-picker.md) | Live Tauri Windows check of Upload Cover and Import Playlist native file dialogs  |
+| Scope                                                                        | Next check                                                                        |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Release 0.3.0](2026/12/release-0-3-0.md)                                    | Candidate build matrix and maintainer and tester acceptance                       |
+| [Userscript themes](2026/11/theme-userscript.md)                             | Current installed production bundle and physical input                            |
+| [Windows themes](2026/11/theme-windows.md)                                   | Physical input and real system dialogs                                            |
+| [Android themes](2026/10/theme-android.md)                                   | Broader devices, configurations and longer sessions                               |
+| [Library virtual lists](2026/11/virtual-library-lists.md)                    | Individual consumer check before staging or production activation                 |
+| [Catalog virtual lists](2026/11/virtual-catalog-lists.md)                    | Real paging, input and Windows host/child handoff                                 |
+| [Desktop plugins](2026/12/desktop-plugin-delivery.md)                        | Interactive native rollback/file dialogs and actual OS installer registration     |
+| [Desktop source authentication](2026/11/desktop-source-gateways.md)          | Live declarative gateway and account-bound pagination                             |
+| [Android release](2026/10/android-release.md)                                | Signed-release transport, physical minimum-device and channel checks              |
+| [Android audio and playback](2026/10/android-audio.md)                       | Ducking, calls, physical routes and broader devices                               |
+| [Sidebar expand content motion](2026/12/sidebar-expand-content-motion.md)    | Live Tauri/Userscript expand/collapse/reversal smoothness and frame times         |
+| [Sidebar collapse content flash](2026/12/sidebar-collapse-content-flash.md)  | Live Tauri/Userscript collapse stability across scrolled and top-of-list sections |
+| [Sidebar content surface transitions](2026/12/sidebar-surface-transition.md) | Live Tauri/Userscript left/right rail gray surface and toolbar edge smoothness    |
+| [Compact section headers](2026/12/compact-section-headers.md)                | Live Tauri/Userscript visual check of top-bar badges and section spacing          |
+| [Tauri desktop playlist file picker](2026/12/tauri-playlist-file-picker.md)  | Live Tauri Windows check of Upload Cover and Import Playlist native file dialogs  |
 
 ## Passed
 

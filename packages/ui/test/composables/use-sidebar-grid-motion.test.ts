@@ -32,9 +32,11 @@ function mountGrid(options: MountGridOptions = {}) {
   let isWide = initialWide
   let currentColumns = initialColumns
   let gridLeft = initialWide ? (side === 'left' ? 20 : 20) : side === 'left' ? 80 : 20
+  let railDuration = ''
   const style = {
     direction: 'ltr',
     getPropertyValue: (name: string) => {
+      if (name === '--am-shell-rail-duration') return railDuration
       if (name === '--am-motion-normal') return '220ms'
       if (name === '--am-ease-emphasized') return 'ease-in-out'
       return ''
@@ -109,6 +111,9 @@ function mountGrid(options: MountGridOptions = {}) {
     records,
     getComputedStyle,
     dispose: view.unmount,
+    setRailDuration(value: string) {
+      railDuration = value
+    },
     setLayout(next: { wide: boolean; columns: number; left: number }) {
       isWide = next.wide
       currentColumns = next.columns
@@ -281,7 +286,8 @@ describe('bidirectional sidebar grid motion', () => {
       grid.records[2]!.setOverrideRect(box(50, 80, 115, 80))
       grid.records[3]!.setOverrideRect(box(175, 80, 115, 80))
 
-      // Reverse back to collapse while expand animation is still active.
+      // Reverse back to collapse while expand animation is still active with shortened duration.
+      grid.setRailDuration('110ms')
       grid.transition.value = { side: 'left', direction: 'collapse', railDelta: 60 }
       expect(grid.records[2]!.animation.cancel).toHaveBeenCalledTimes(1)
       expect(grid.records[2]!.markers.has('data-am-grid-moving')).toBe(true)
@@ -305,7 +311,7 @@ describe('bidirectional sidebar grid motion', () => {
             scale: '1 1',
           },
         ],
-        { duration: 220, easing: 'ease-in-out' },
+        { duration: 110, easing: 'ease-in-out' },
       )
       expect(grid.records[3]!.animate).toHaveBeenLastCalledWith(
         [
@@ -320,7 +326,7 @@ describe('bidirectional sidebar grid motion', () => {
             scale: '1 1',
           },
         ],
-        { duration: 220, easing: 'ease-in-out' },
+        { duration: 110, easing: 'ease-in-out' },
       )
     } finally {
       grid.dispose()
