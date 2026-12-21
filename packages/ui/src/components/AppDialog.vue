@@ -14,7 +14,7 @@ interface Props {
   appear?: boolean
   title: string
   description?: string
-  size?: 'compact' | 'wide'
+  size?: 'compact' | 'wide' | 'settings'
   /** Borderless artwork lightbox retaining modal focus, Escape and system Back. */
   presentation?: 'dialog' | 'image'
   closeLabel?: string
@@ -238,6 +238,19 @@ onScopeDispose(() => {
 
 .app-dialog__panel--compact {
   inline-size: min(100%, 600px);
+}
+
+/* 设置在 PC 使用居中的双栏弹窗，独立滚动交给分类导航与详情内容。 */
+.app-dialog__panel--settings {
+  inline-size: min(100%, 1040px);
+  block-size: min(82vh, 800px);
+  block-size: min(82dvh, 800px);
+  max-block-size: 100%;
+}
+
+.app-dialog__panel--settings .app-dialog__content {
+  overflow: hidden;
+  padding: 0;
 }
 
 .app-dialog__header {
