@@ -51,11 +51,34 @@ const mobileNavigationHeight = shallowRef(0)
 const isMobileDrawerTransitioning = shallowRef(false)
 const isSidebarTransitioning = shallowRef(false)
 const sidebarRailDelta = shallowRef<number>()
+const sidebarRailTravel = shallowRef<number>()
+const sidebarRailDurationMs = shallowRef<number>()
 
 function parsePx(value: string | undefined): number {
   const trimmed = value?.trim()
   return trimmed && trimmed.endsWith('px') ? Number.parseFloat(trimmed) : Number.NaN
 }
+
+function parseDurationMs(value: string | undefined): number {
+  const trimmed = value?.trim()
+  if (!trimmed) return 220
+  const parsed = Number.parseFloat(trimmed) * (trimmed.endsWith('ms') ? 1 : 1000)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 220
+}
+
+const shellStyle = computed<Record<string, string> | undefined>(() => {
+  const style: Record<string, string> = {}
+  if (mobileNavigationHeight.value) {
+    style['--am-shell-mobile-navigation-offset'] = `${mobileNavigationHeight.value}px`
+  }
+  if (isSidebarTransitioning.value && sidebarRailTravel.value !== undefined) {
+    style['--am-shell-rail-travel'] = `${sidebarRailTravel.value}px`
+    if (sidebarRailDurationMs.value !== undefined) {
+      style['--am-shell-rail-duration'] = `${sidebarRailDurationMs.value}ms`
+    }
+  }
+  return Object.keys(style).length ? style : undefined
+})
 
 provide(
   sidebarTransitionKey,
@@ -86,21 +109,47 @@ watch(
     ) {
       isSidebarTransitioning.value = false
       sidebarRailDelta.value = undefined
+      sidebarRailTravel.value = undefined
+      sidebarRailDurationMs.value = undefined
       return
     }
 
     const style = view.getComputedStyle?.(element)
     const expanded = parsePx(style?.getPropertyValue('--am-size-sidebar-expanded'))
     const collapsed = parsePx(style?.getPropertyValue('--am-size-sidebar-collapsed'))
-    sidebarRailDelta.value =
+    const railDelta =
       Number.isFinite(expanded) && Number.isFinite(collapsed) && expanded > collapsed
         ? expanded - collapsed
         : undefined
+    sidebarRailDelta.value = railDelta
+    const currentRailWidth =
+      railDelta !== undefined && typeof sidebar.value?.getBoundingClientRect === 'function'
+        ? sidebar.value.getBoundingClientRect().width
+        : Number.NaN
+    const targetRailWidth = isCollapsed ? collapsed : expanded
+    const rawTravel =
+      railDelta !== undefined && Number.isFinite(currentRailWidth) && currentRailWidth > 0
+        ? Math.abs(targetRailWidth - currentRailWidth)
+        : Number.NaN
+    if (railDelta !== undefined && rawTravel > 0.5 && rawTravel < railDelta - 0.5) {
+      const normalDuration = parseDurationMs(style?.getPropertyValue('--am-motion-normal'))
+      sidebarRailTravel.value = Math.round(rawTravel * 100) / 100
+      sidebarRailDurationMs.value = Math.max(
+        1,
+        Math.round(normalDuration * (rawTravel / railDelta)),
+      )
+    } else {
+      sidebarRailTravel.value = undefined
+      sidebarRailDurationMs.value = undefined
+    }
     isSidebarTransitioning.value = true
     let active = true
     let frame = 0
     const finish = () => {
-      if (active) isSidebarTransitioning.value = false
+      if (!active) return
+      isSidebarTransitioning.value = false
+      sidebarRailTravel.value = undefined
+      sidebarRailDurationMs.value = undefined
     }
     const afterLayout = (callback: () => void) => {
       frame = view.requestAnimationFrame(() => {
@@ -244,11 +293,7 @@ defineSlots<{
       'music-app-shell--without-mobile-navigation': !props.hasMobileNavigation,
     }"
     :data-sidebar-side="props.sidebarSide"
-    :style="
-      mobileNavigationHeight
-        ? { '--am-shell-mobile-navigation-offset': `${mobileNavigationHeight}px` }
-        : undefined
-    "
+    :style="shellStyle"
   >
     <button
       v-if="isMobileDrawerOpen"
@@ -403,17 +448,26 @@ defineSlots<{
   }
 
   .music-app-shell--sidebar-transition > .music-app-shell__content {
-    /* Expand: keep the scroll container's outer width at the collapsed-rail size anchored to the
-       far edge and reserve the rail delta as rail-side padding. The inner content-box lays out at
-       the final expanded-rail width immediately (zero reflow at settle), while the padding box
-       keeps cards gliding out from the rail region unclipped as the sidebar covers it. */
-    --am-shell-expand-inset-start: calc(
-      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
-    );
+    /* Keep the scroll container fixed at the collapsed-rail width anchored to the far edge during
+       both expand and collapse so the far-side gutter and scrollbar never jump, and avoid moving
+       the scroll container on the main thread or toggling will-change: transform. Publish all
+       side-dependent motion tokens here so themes stay side-agnostic while animating surface
+       edges and rail-adjacent controls cleanly across left and right sidebars. */
+    --am-shell-rail-delta: calc(var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed));
+    --am-shell-expand-inset-start: var(--am-shell-rail-delta);
     --am-shell-expand-inset-end: 0px;
-    --am-shell-expand-shadow-x: calc(
-      -1 * (var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed))
+    --am-shell-surface-inset-start: calc(
+      -1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta))
     );
+    --am-shell-surface-inset-end: auto;
+    --am-shell-surface-origin: calc(100% - 2px) 50%;
+    --am-shell-toolbar-origin: 100% 50%;
+    --am-shell-control-start-from: calc(
+      -1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta))
+    );
+    --am-shell-control-end-from: 0px;
+    --am-shell-control-start-play: am-shell-control-expand;
+    --am-shell-control-end-play: none;
     inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
     justify-self: end;
     box-sizing: border-box;
@@ -422,12 +476,17 @@ defineSlots<{
 
   .music-app-shell--sidebar-transition[data-sidebar-side='right'] > .music-app-shell__content {
     --am-shell-expand-inset-start: 0px;
-    --am-shell-expand-inset-end: calc(
-      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
+    --am-shell-expand-inset-end: var(--am-shell-rail-delta);
+    --am-shell-surface-inset-start: auto;
+    --am-shell-surface-inset-end: calc(
+      -1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta))
     );
-    --am-shell-expand-shadow-x: calc(
-      var(--am-size-sidebar-expanded) - var(--am-size-sidebar-collapsed)
-    );
+    --am-shell-surface-origin: 2px 50%;
+    --am-shell-toolbar-origin: 0% 50%;
+    --am-shell-control-start-from: 0px;
+    --am-shell-control-end-from: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
+    --am-shell-control-start-play: none;
+    --am-shell-control-end-play: am-shell-control-expand;
     justify-self: start;
     padding-inline-start: 0;
     padding-inline-end: var(--am-shell-expand-inset-end);
@@ -435,17 +494,27 @@ defineSlots<{
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed
     > .music-app-shell__content {
-    /* Collapse: use the wider layout from the start and slide it with the retracting rail.
-       Avoid toggling will-change: transform on the scrolling content container during the
-       grid-track transition so WebView/Chromium does not flash while promoting/demoting it. */
-    inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
-    justify-self: start;
+    /* Collapse keeps the same far-edge anchor and clears rail-side padding so the wider layout
+       commits once without per-frame scroll-container shifting or far-side overhang clipping. */
+    --am-shell-collapse-edge: 0%;
+    --am-shell-collapse-align: -100%;
+    --am-shell-collapse-from: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
+    --am-shell-control-start-from: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
+    --am-shell-control-end-from: 0px;
+    --am-shell-control-start-play: am-shell-control-collapse;
+    --am-shell-control-end-play: none;
     padding-inline: 0;
   }
 
   .music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed[data-sidebar-side='right']
     > .music-app-shell__content {
-    justify-self: end;
+    --am-shell-collapse-edge: 100%;
+    --am-shell-collapse-align: 0%;
+    --am-shell-collapse-from: calc(-1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-control-start-from: 0px;
+    --am-shell-control-end-from: calc(-1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-control-start-play: none;
+    --am-shell-control-end-play: am-shell-control-collapse;
   }
 }
 

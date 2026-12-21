@@ -579,7 +579,7 @@ describe('Classic shell and current page layout integration', () => {
     ).toBe('auto 140px')
   })
 
-  it('uses an unclipped expand padding-box and rail-anchored collapse slide on desktop toggles', () => {
+  it('keeps the scroll container far-edge anchored and animates gray surface edges on desktop toggles', () => {
     const railMotion = '.music-app-shell--sidebar-transition'
     const content = '.music-app-shell__content'
     const expandingContent = `${railMotion} > ${content}`
@@ -598,14 +598,22 @@ describe('Classic shell and current page layout integration', () => {
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'end',
       'box-sizing': 'border-box',
-      '--am-shell-expand-inset-start': expect.stringMatching(railDelta),
+      '--am-shell-rail-delta': expect.stringMatching(railDelta),
+      '--am-shell-expand-inset-start': 'var(--am-shell-rail-delta)',
+      '--am-shell-surface-origin': 'calc(100% - 2px) 50%',
+      '--am-shell-control-start-play': 'am-shell-control-expand',
+      '--am-shell-control-end-play': 'none',
       'padding-inline-start': 'var(--am-shell-expand-inset-start)',
     })
     expect(
       readLayout(shellStyles, [content, expandingContent, rightExpandingContent], 1384),
     ).toMatchObject({
       'justify-self': 'start',
-      '--am-shell-expand-inset-end': expect.stringMatching(railDelta),
+      '--am-shell-expand-inset-end': 'var(--am-shell-rail-delta)',
+      '--am-shell-surface-inset-start': 'auto',
+      '--am-shell-surface-origin': '2px 50%',
+      '--am-shell-control-start-play': 'none',
+      '--am-shell-control-end-play': 'am-shell-control-expand',
       'padding-inline-start': '0',
       'padding-inline-end': 'var(--am-shell-expand-inset-end)',
     })
@@ -616,26 +624,76 @@ describe('Classic shell and current page layout integration', () => {
     )
     expect(collapsingLayout).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
-      'justify-self': 'start',
+      'justify-self': 'end',
+      '--am-shell-collapse-edge': '0%',
+      '--am-shell-collapse-align': '-100%',
+      '--am-shell-control-start-play': 'am-shell-control-collapse',
+      '--am-shell-control-end-play': 'none',
       'padding-inline': '0',
     })
     expect(collapsingLayout['will-change']).toBeUndefined()
     expect(
       readLayout(
-        sharedStyles,
+        shellStyles,
         [
-          '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.listen-queue__surface, .download-collection__surface, .catalog-drawers)',
+          content,
+          expandingContent,
+          rightExpandingContent,
+          collapsingContent,
+          rightCollapsingContent,
         ],
         1384,
-      )['box-shadow'],
-    ).toBe('var(--am-shell-expand-shadow-x, 0px) 0 0 0 var(--am-color-surface-subtle)')
+      ),
+    ).toMatchObject({
+      'justify-self': 'start',
+      '--am-shell-collapse-edge': '100%',
+      '--am-shell-collapse-align': '0%',
+      '--am-shell-control-start-play': 'none',
+      '--am-shell-control-end-play': 'am-shell-control-collapse',
+      'padding-inline': '0',
+    })
+
+    const graySurfaces =
+      ':is(.listen-queue__view:not(.listen-queue__view--detail) > .listen-queue__surface, .listen-queue__view--detail .listen-queue__results, .download-collection__surface, .catalog-drawers, .catalog-page--tracks .catalog-drawer)'
+    const expandBefore = `.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content ${graySurfaces}::before`
+    const collapseAfter = `.music-app-shell.music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed > .music-app-shell__content ${graySurfaces}::after`
+
     expect(
       readLayout(
-        shellStyles,
-        [content, expandingContent, collapsingContent, rightCollapsingContent],
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition > .music-app-shell__content :is(.listen-queue, .listen-queue__content, .listen-queue__results, .download-collection, .download-collection__results, .classic-plugins__category-viewport, .sliding-view, .catalog-drawers__stage)',
+        ],
         1384,
-      )['justify-self'],
-    ).toBe('end')
+      )['overflow-x'],
+    ).toBe('visible')
+    expect(readLayout(sharedStyles, [expandBefore], 1384)).toMatchObject({
+      background: 'var(--am-color-surface-subtle)',
+      'inset-inline-start': 'var(--am-shell-surface-inset-start, auto)',
+      'inset-inline-end': 'var(--am-shell-surface-inset-end, auto)',
+      'transform-origin': 'var(--am-shell-surface-origin, calc(100% - 2px) 50%)',
+      animation:
+        'am-shell-surface-shrink var(--am-shell-rail-duration, var(--am-motion-normal)) var(--am-ease-emphasized) forwards',
+    })
+    expect(readLayout(sharedStyles, [collapseAfter], 1384)).toMatchObject({
+      background: 'var(--am-color-background)',
+      'inset-inline-start': 'var(--am-shell-collapse-edge, 0%)',
+      animation:
+        'am-shell-collapse-gutter var(--am-shell-rail-duration, var(--am-motion-normal)) var(--am-ease-emphasized) forwards',
+    })
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.classic-catalog__view.catalog-page--lists, .catalog-page--tracks > .catalog-page__tracks-scroll)',
+        ],
+        1384,
+      )['padding-inline'],
+    ).toBe(
+      'calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-start, 0px)) calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-end, 0px))',
+    )
+    expect(readLayout(sharedStyles, [expandBefore], 768).background).toBeUndefined()
+    expect(readLayout(sharedStyles, [expandBefore], 1384, 1384, true).background).toBeUndefined()
     expect(readLayout(shellStyles, [content, expandingContent], 768)['inline-size']).toBeUndefined()
     expect(
       readLayout(shellStyles, [content, expandingContent], 1384, 1384, true)['inline-size'],
