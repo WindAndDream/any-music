@@ -62,6 +62,14 @@ it('enables the initial transition only when requested', () => {
   }
 })
 
+it('applies the desktop settings panel size modifier when requested', () => {
+  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  const view = mountCatalogComponent(AppDialog, { open: true, title: '设置', size: 'settings' })
+  const panel = findCatalogElement(view.root, (node) => node.props.role === 'dialog')
+  expect(String(panel.props.class)).toContain('app-dialog__panel--settings')
+  view.unmount()
+})
+
 describe('dialog focus restoration', () => {
   it('returns focus after the owner unmounts the closed dialog and releases the background', async () => {
     const open = shallowRef(true)
