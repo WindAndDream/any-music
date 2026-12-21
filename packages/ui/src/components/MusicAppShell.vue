@@ -431,7 +431,8 @@ defineSlots<{
   grid-area: content;
   min-inline-size: 0;
   min-block-size: 0;
-  overflow: auto;
+  /* Never spawn a transient horizontal scrollbar while inner cards/controls animate across the rail edge. */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scroll-padding-block-end: var(--am-space-6);

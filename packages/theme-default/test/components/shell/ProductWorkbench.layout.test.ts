@@ -595,6 +595,21 @@ describe('Classic shell and current page layout integration', () => {
     expect(readLayout(shellStyles, [railMotion], 1384).overflow).toBe('clip')
     const railDelta =
       /^calc\(\s*var\(--am-size-sidebar-expanded\) - var\(--am-size-sidebar-collapsed\)\s*\)$/
+    expect(readLayout(shellStyles, [content], 1384).overflow).toBe('hidden auto')
+    expect(readLayout(sharedStyles, ['.classic-plugins__filters'], 1384)).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
+    expect(
+      readLayout(downloadCollectionStyles, ['.download-collection__tabs'], 1384),
+    ).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
+    expect(readLayout(catalogListHeaderStyles, ['.catalog-drawers__states'], 1384)).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
     expect(readLayout(shellStyles, [content, expandingContent], 1384)).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'end',
