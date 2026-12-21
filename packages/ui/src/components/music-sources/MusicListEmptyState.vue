@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+
+import { useSidebarSurfaceMotion } from '../../composables/use-sidebar-surface-motion'
 import type { AppIconName } from '../app-icon'
 import AppIcon from '../AppIcon.vue'
 
@@ -13,11 +16,17 @@ defineSlots<{
   default?: () => unknown
   actions?: () => unknown
 }>()
+
+const container = useTemplateRef<HTMLElement>('container')
+const frame = useTemplateRef<HTMLElement>('frame')
+const content = useTemplateRef<HTMLElement>('content')
+useSidebarSurfaceMotion({ container, backdrop: frame, content })
 </script>
 
 <template>
-  <div class="music-list-empty">
-    <div class="music-list-empty__content">
+  <div ref="container" class="music-list-empty">
+    <span ref="frame" class="music-list-empty__frame" aria-hidden="true"></span>
+    <div ref="content" class="music-list-empty__content">
       <span class="music-list-empty__icon" aria-hidden="true">
         <AppIcon :name="icon" :size="26" />
       </span>
@@ -36,6 +45,8 @@ defineSlots<{
 
 <style scoped>
 .music-list-empty {
+  position: relative;
+  isolation: isolate;
   display: grid;
   flex: 1 0 auto;
   min-inline-size: 0;
@@ -47,6 +58,26 @@ defineSlots<{
   background: var(--am-color-surface);
   color: var(--am-color-text);
   text-align: center;
+}
+.music-list-empty__frame {
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-width: inherit;
+  border-style: inherit;
+  border-color: var(--am-color-border-strong);
+  border-radius: inherit;
+  background: var(--am-color-surface);
+  pointer-events: none;
+  opacity: 0;
+  contain: layout style paint;
+}
+.music-list-empty[data-am-sidebar-motion] {
+  border-color: transparent;
+  background: transparent;
+}
+.music-list-empty[data-am-sidebar-motion] > .music-list-empty__frame {
+  opacity: 1;
 }
 .music-list-empty__content {
   display: grid;

@@ -604,6 +604,7 @@ describe('Classic shell and current page layout integration', () => {
       '--am-shell-surface-origin': 'calc(100% - 2px) 50%',
       '--am-shell-control-start-play': 'am-shell-control-expand',
       '--am-shell-control-end-play': 'none',
+      '--am-shell-center-play': 'am-shell-center-expand',
       'padding-inline-start': 'var(--am-shell-expand-inset-start)',
     })
     expect(
@@ -630,6 +631,7 @@ describe('Classic shell and current page layout integration', () => {
       '--am-shell-collapse-align': '-100%',
       '--am-shell-control-start-play': 'am-shell-control-collapse',
       '--am-shell-control-end-play': 'none',
+      '--am-shell-center-play': 'am-shell-center-collapse',
       'padding-inline': '0',
     })
     expect(collapsingLayout['will-change']).toBeUndefined()
