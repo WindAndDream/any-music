@@ -285,7 +285,8 @@ function toggleAllSelection(): void {
 
 <style scoped>
 .download-collection {
-  --am-catalog-page-padding: clamp(var(--am-space-4), 2.2cqi, var(--am-space-7));
+  /* Anchor page padding to viewport width so desktop sidebar toggles keep top and far edges steady. */
+  --am-catalog-page-padding: clamp(var(--am-space-4), 2.2vw, var(--am-space-7));
   container: am-download-collection / inline-size;
   display: flex;
   flex: 1 0 auto;

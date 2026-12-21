@@ -510,7 +510,8 @@
 // Shared collection frame, including playback-history records.
 :where(.am-theme-default) {
   .listen-queue {
-    --am-queue-padding: clamp(var(--am-space-4), 2.2cqi, var(--am-space-7));
+    // Anchor page padding to viewport width so desktop sidebar toggles never jump top or far-side edges.
+    --am-queue-padding: clamp(var(--am-space-4), 2.2vw, var(--am-space-7));
     --am-catalog-page-padding: var(--am-queue-padding);
     container: am-listen-queue / inline-size;
     display: flex;

@@ -43,6 +43,7 @@ const queueRowStyles = compileSfcStyles('music-sources/QueueTrackRow')
 const downloadRowStyles = compileSfcStyles('downloads/DownloadTrackRow')
 const historyContentStyles = compileSfcStyles('library/ClassicHistoryContent')
 const downloadCollectionStyles = compileSfcStyles('downloads/DownloadCollectionContent')
+const downloadsPageStyles = compileSfcStyles('downloads/ClassicDownloads')
 const playlistTileStyles = compileSfcStyles('library/ClassicPlaylistTile')
 const playlistOverviewStyles = compileSfcStyles('library/ClassicPlaylistOverview')
 const queueViewStyles = compileSfcStyles('music-sources/QueueViewControls')
@@ -691,6 +692,18 @@ describe('Classic shell and current page layout integration', () => {
       )['padding-inline'],
     ).toBe(
       'calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-start, 0px)) calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-end, 0px))',
+    )
+    expect(readLayout(sharedStyles, ['.catalog-page'], 1280)['--am-catalog-page-padding']).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
+    )
+    expect(readLayout(sharedStyles, ['.listen-queue'], 1280)['--am-queue-padding']).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
+    )
+    expect(
+      readLayout(downloadsPageStyles, ['.download-collection'], 1280)['--am-catalog-page-padding'],
+    ).toBe('clamp(var(--am-space-4), 2.2vw, var(--am-space-7))')
+    expect(readLayout(sharedStyles, ['.product-view'], 1280).padding).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
     )
     expect(readLayout(sharedStyles, [expandBefore], 768).background).toBeUndefined()
     expect(readLayout(sharedStyles, [expandBefore], 1384, 1384, true).background).toBeUndefined()
