@@ -695,6 +695,24 @@ describe('Classic shell and current page layout integration', () => {
       readLayout(
         sharedStyles,
         [
+          '.music-app-shell.music-app-shell--sidebar-transition > .music-app-shell__content :is(.catalog-page__collapse-handle, .list__message)',
+        ],
+        1384,
+      )['animation-name'],
+    ).toBe('var(--am-shell-center-play, none)')
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition > .music-app-shell__content :is(.queue-view-controls__actions, .download-collection__display, .catalog-drawers__title-actions, .classic-plugins__import, .tag-management__create, .tag-management__criteria > button, .playlist-overview__actions > button, .catalog-page__actions, .catalog-page__context-summary)',
+        ],
+        1384,
+      )['animation-name'],
+    ).toBe('var(--am-shell-control-end-play, none)')
+    expect(
+      readLayout(
+        sharedStyles,
+        [
           '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.classic-catalog__view.catalog-page--lists, .catalog-page--tracks > .catalog-page__tracks-scroll)',
         ],
         1384,
@@ -744,6 +762,7 @@ describe('Classic shell and current page layout integration', () => {
         .container,
     ).toBe('none')
     expect(readLayout(sharedStyles, ['.classic-plugin-card'], 1384).contain).toBe('layout style')
+    expect(readLayout(sharedStyles, ['.tag-management__tag'], 1384).contain).toBe('layout style')
   })
 
   it.each([

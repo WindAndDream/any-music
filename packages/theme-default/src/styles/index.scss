@@ -42,6 +42,24 @@
   }
 }
 
+@keyframes am-shell-center-expand {
+  from {
+    translate: var(--am-shell-center-from, 0px) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes am-shell-center-collapse {
+  from {
+    translate: var(--am-shell-center-from, 0px) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
 // Classic presentation; tokens, resets and host controls remain in UI.
 :where(.am-theme-default) {
   // 跨端产品工作台只负责布局契约；覆盖宿主页还是嵌入原生 WebView 由 presentation 决定。
@@ -245,7 +263,7 @@
         var(--am-ease-emphasized) forwards;
     }
 
-    // Keep rail-adjacent toolbar and sticky-header controls moving smoothly with the sidebar edge.
+    // Keep rail-adjacent toolbar, sticky-header controls, and banners moving smoothly with the sidebar edge.
     .music-app-shell.music-app-shell--sidebar-transition
       > .music-app-shell__content
       :is(
@@ -253,7 +271,13 @@
         .download-collection__tabs,
         .catalog-drawers__states,
         .classic-plugins__filters,
+        .classic-plugins__notice,
+        .classic-plugins__hint,
         .tag-management__actions > :first-child,
+        .tag-management__criteria > :not(button),
+        .tag-management__error,
+        .playlist-overview__controls > p,
+        .catalog-drawer__message,
         .catalog-page__back,
         .catalog-page__context-title
       ) {
@@ -272,12 +296,24 @@
         .catalog-drawers__title-actions,
         .classic-plugins__import,
         .tag-management__create,
-        .playlist-overview__actions,
+        .tag-management__criteria > button,
+        .playlist-overview__actions > button,
         .catalog-page__actions,
         .catalog-page__context-summary
       ) {
       --am-shell-control-from: var(--am-shell-control-end-from, 0px);
       animation-name: var(--am-shell-control-end-play, none);
+      animation-duration: var(--am-shell-rail-duration, var(--am-motion-normal));
+      animation-timing-function: var(--am-ease-emphasized);
+      animation-fill-mode: forwards;
+    }
+
+    // Centered handles and status messages glide by half the rail travel using individual translate
+    // so existing centering transforms (such as translateX(-50%)) compose cleanly.
+    .music-app-shell.music-app-shell--sidebar-transition
+      > .music-app-shell__content
+      :is(.catalog-page__collapse-handle, .list__message) {
+      animation-name: var(--am-shell-center-play, none);
       animation-duration: var(--am-shell-rail-duration, var(--am-motion-normal));
       animation-timing-function: var(--am-ease-emphasized);
       animation-fill-mode: forwards;
