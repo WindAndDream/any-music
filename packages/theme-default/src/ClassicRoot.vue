@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { provideCardPresentation } from '@any-music/card-styles/vue'
-import { BottomSheet } from '@any-music/ui'
+import { AppDialog, BottomSheet } from '@any-music/ui'
 import { getDownloadListEntries, providePlaylistPickerPresentation } from '@any-music/ui/library'
 import type { UiThemeHostSlots, UiThemeRootProps } from '@any-music/ui/theme'
 import { computed, h, nextTick, shallowRef, useSlots, watch } from 'vue'
@@ -47,6 +47,9 @@ const settingsDetailOpen = shallowRef(false)
 const pageOverlays = provideClassicOverlays()
 const mobileLayout = computed(
   () => props.features.shell.state.mobileLayout ?? props.form === 'mobile',
+)
+const settingsMobileLayout = computed(
+  () => props.features.settings?.state.isMobileLayout ?? mobileLayout.value,
 )
 const downloadedCount = computed(
   () =>
@@ -268,20 +271,19 @@ function SettingsView() {
         @close="features.overlays.actions.close()"
         @after-leave="finishTrackActions($event)"
       />
-      <!-- Keep the sheet mounted so its transition owns both entry and exit. -->
-      <BottomSheet
+      <!-- Keep the overlay mounted so its transition owns both entry and exit. -->
+      <component
+        :is="settingsMobileLayout ? BottomSheet : AppDialog"
         :open="features.settings?.state.open ?? false"
         :suspended="features.settings?.state.suspended || settingsDetailOpen"
         title="设置"
         return-focus-selector='[data-am-focus-key="settings:open"], [data-am-focus-key="navigation:open"]'
-        :description="
-          features.settings?.state.isMobileLayout ? undefined : '让 Any Music 更合你的习惯。'
-        "
+        :description="settingsMobileLayout ? undefined : '让 Any Music 更合你的习惯。'"
         size="settings"
         @close="features.settings?.actions.close()"
         ><SettingsView v-if="features.settings"
-      /></BottomSheet>
-      <!-- Equal modal tokens paint in tree order: settings details follow their sheet,
+      /></component>
+      <!-- Equal modal tokens paint in tree order: settings details follow their overlay,
            while global confirmation and feedback remain above both. -->
       <div ref="settingsOverlayTarget" class="classic-settings-overlays"></div>
       <component :is="views.overlays" :feature="features.overlays" />

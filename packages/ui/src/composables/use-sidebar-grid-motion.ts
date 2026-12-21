@@ -30,7 +30,9 @@ interface CellRectSnapshot {
 }
 
 function readDurationMs(style: CSSStyleDeclaration): number {
-  const token = style.getPropertyValue('--am-motion-normal').trim()
+  const token =
+    style.getPropertyValue('--am-shell-rail-duration').trim() ||
+    style.getPropertyValue('--am-motion-normal').trim()
   const duration = Number.parseFloat(token) * (token.endsWith('ms') ? 1 : 1000)
   return Number.isFinite(duration) && duration > 0 ? duration : 220
 }
