@@ -679,8 +679,15 @@ describe('Classic shell and current page layout integration', () => {
     expect(readLayout(sharedStyles, [collapseAfter], 1384)).toMatchObject({
       background: 'var(--am-color-background)',
       'inset-inline-start': 'var(--am-shell-collapse-edge, 0%)',
+      'inline-size': 'calc(var(--am-catalog-page-padding) + var(--am-shell-rail-delta) + 4px)',
       animation:
         'am-shell-collapse-gutter var(--am-shell-rail-duration, var(--am-motion-normal)) var(--am-ease-emphasized) forwards',
+    })
+    const toolbarExpandBefore =
+      '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.listen-queue__view:not(.listen-queue__view--detail) .queue-view-controls, .download-collection__toolbar, .catalog-drawers__state-toolbar, .classic-plugins__toolbar, .tag-management__actions, .playlist-overview__actions, .queue-platform-heading, .playlist-track-heading, .catalog-page--tracks > .catalog-page__sticky-header)::before'
+    expect(readLayout(sharedStyles, [toolbarExpandBefore], 1384)).toMatchObject({
+      'inline-size': 'calc(var(--am-shell-rail-travel, var(--am-shell-rail-delta)) + 2px)',
+      'transform-origin': 'var(--am-shell-surface-origin, calc(100% - 2px) 50%)',
     })
     expect(
       readLayout(

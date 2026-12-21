@@ -191,10 +191,10 @@
       inset-block: 0 -1px;
       inset-inline-start: var(--am-shell-surface-inset-start, auto);
       inset-inline-end: var(--am-shell-surface-inset-end, auto);
-      inline-size: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
+      inline-size: calc(var(--am-shell-rail-travel, var(--am-shell-rail-delta)) + 2px);
       border-block-end: 1px solid var(--am-color-border);
       pointer-events: none;
-      transform-origin: var(--am-shell-toolbar-origin, 100% 50%);
+      transform-origin: var(--am-shell-surface-origin, calc(100% - 2px) 50%);
       animation: am-shell-surface-shrink var(--am-shell-rail-duration, var(--am-motion-normal))
         var(--am-ease-emphasized) forwards;
     }
@@ -221,8 +221,9 @@
       box-shadow: var(--am-shadow-control);
     }
 
-    // Collapse: keep the scroll container anchored to the far edge and glide a solid page-gutter
-    // mask beside the retracting sidebar so both edges of the gray surface transition smoothly.
+    // Collapse: keep the scroll container anchored to the far edge and glide a full-rail-span
+    // page-gutter mask behind the retracting sidebar so main-thread/compositor phase offset can
+    // never expose a gray surface seam beside the rail.
     .music-app-shell.music-app-shell--sidebar-transition.music-app-shell--sidebar-collapsed
       > .music-app-shell__content
       :is(
@@ -237,7 +238,7 @@
       z-index: calc(var(--am-z-sticky) + 1);
       inset-block: 0;
       inset-inline-start: var(--am-shell-collapse-edge, 0%);
-      inline-size: calc(var(--am-catalog-page-padding) + 2px);
+      inline-size: calc(var(--am-catalog-page-padding) + var(--am-shell-rail-delta) + 4px);
       background: var(--am-color-background);
       pointer-events: none;
       animation: am-shell-collapse-gutter var(--am-shell-rail-duration, var(--am-motion-normal))
