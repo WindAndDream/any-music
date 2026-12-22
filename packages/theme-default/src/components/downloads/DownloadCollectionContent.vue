@@ -129,6 +129,8 @@ watch(
 }
 .download-collection__tabs {
   --am-operator-actions-background: var(--am-color-surface-subtle);
+  justify-self: start;
+  max-inline-size: 100%;
   min-inline-size: 0;
 }
 .download-collection__toolbar--compact {

@@ -790,7 +790,7 @@
     container: am-workbench/inline-size;
     flex: 1 0 auto;
     min-block-size: 100%;
-    padding: clamp(var(--am-space-4), 2.2cqi, var(--am-space-7));
+    padding: clamp(var(--am-space-4), 2.2vw, var(--am-space-7));
     background: var(--am-color-background);
     animation: am-view-enter var(--am-motion-normal) var(--am-ease-standard);
   }

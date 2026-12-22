@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useIntrinsicWrap } from '@any-music/ui'
+import { useIntrinsicWrap, useSidebarGridMotion } from '@any-music/ui'
 import MusicListEmptyState from '@any-music/ui/components/music-sources/MusicListEmptyState.vue'
 import type { TagManagementPresentation } from '@any-music/ui/theme'
 import { useTemplateRef } from 'vue'
@@ -13,6 +13,8 @@ useIntrinsicWrap({
   enabled: () => props.editor.state.displayMode === 'fill',
   content: () => [props.editor.state.tagOptions, props.editor.state.operatorOpen],
 })
+// Wait one microtask after ResizeObserver so useIntrinsicWrap finishes updating row widths before FLIP.
+useSidebarGridMotion({ element: tagList, hasKeyedColumnMotion: true })
 </script>
 
 <template>

@@ -365,7 +365,8 @@
   }
 
   .catalog-page {
-    --am-catalog-page-padding: clamp(var(--am-space-4), 2.2cqi, var(--am-space-7));
+    // Anchor page padding to viewport width so toggling the desktop sidebar never shifts top/far-edge spacing.
+    --am-catalog-page-padding: clamp(var(--am-space-4), 2.2vw, var(--am-space-7));
     inline-size: 100%;
     min-block-size: 100%;
     padding: var(--am-catalog-page-padding);

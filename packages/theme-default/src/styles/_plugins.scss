@@ -87,6 +87,8 @@
   }
   .classic-plugins__filters {
     --am-operator-actions-background: var(--am-color-surface-subtle);
+    justify-self: start;
+    max-inline-size: 100%;
     min-inline-size: 0;
   }
   .classic-plugins__filters .catalog-operator-actions__content {
