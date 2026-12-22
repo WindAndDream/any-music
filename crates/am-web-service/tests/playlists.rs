@@ -92,7 +92,7 @@ impl TestService {
         let url = format!("http://{}/api/v1/playlists", listener.local_addr().unwrap());
         let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let client = Client::builder()
-            .timeout(Duration::from_secs(3))
+            .timeout(Duration::from_secs(10))
             .build()
             .unwrap();
         Self {
@@ -253,6 +253,7 @@ async fn owned_operations_commit_once_and_restore_after_restart() {
     } else {
         (second, first)
     };
+    assert_eq!(created.status(), StatusCode::CREATED);
     assert_eq!(duplicate.status(), StatusCode::BAD_REQUEST);
     let created: Value = created.json().await.unwrap();
     let playlist = &created["playlist"];
@@ -348,4 +349,36 @@ async fn opens_existing_v1_data_and_rejects_foreign_schema() {
             .unwrap(),
         "preserved"
     );
+}
+
+#[tokio::test]
+async fn concurrent_duplicate_writes_wait_past_brief_sqlite_stall() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("contended.sqlite3");
+    let service = TestService::start(&path).await;
+    let alice = bearer("alice");
+
+    let blocker = Connection::open(&path).unwrap();
+    blocker.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(350));
+        blocker.execute_batch("ROLLBACK;").unwrap();
+    });
+
+    let (first, second) = tokio::join!(
+        service.create(&alice, json!({ "name": "Stalled Mix" })),
+        service.create(&alice, json!({ "name": "stalled mix" })),
+    );
+    release.join().unwrap();
+
+    let (created, duplicate) = if first.status() == StatusCode::CREATED {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert_eq!(duplicate.status(), StatusCode::BAD_REQUEST);
+    let saved = service.list(&alice).await.json::<Value>().await.unwrap();
+    assert_eq!(saved["playlists"].as_array().unwrap().len(), 1);
+    service.stop().await;
 }

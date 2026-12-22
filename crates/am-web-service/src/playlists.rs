@@ -16,6 +16,7 @@ use crate::{
 const APPLICATION_ID: i64 = 0x414d5750;
 pub(crate) const PLAYLIST_DATABASE_VERSION: (i64, i64) = (APPLICATION_ID, 1);
 const MAX_PLAYLISTS: i64 = 1000;
+const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn playlist_database_version(db: &Connection) -> rusqlite::Result<(i64, i64)> {
     Ok((
@@ -47,7 +48,7 @@ pub struct PlaylistStore(Connection);
 impl PlaylistStore {
     pub fn open(path: &Path) -> rusqlite::Result<Self> {
         let mut db = Connection::open(path)?;
-        db.busy_timeout(Duration::from_millis(250))?;
+        db.busy_timeout(SQLITE_BUSY_TIMEOUT)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         match playlist_database_version(&tx)? {
             PLAYLIST_DATABASE_VERSION => {}

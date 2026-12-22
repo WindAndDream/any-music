@@ -19,6 +19,8 @@ use crate::{
     playlists::{PlaylistInput, PlaylistStore},
 };
 
+const STORE_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
+
 #[derive(Clone)]
 struct Service {
     identity: Identity,
@@ -138,7 +140,7 @@ async fn playlists_route(
         _ => return Err(ServiceError::MethodNotAllowed),
     };
     let actor = service.identity.authenticate(&parts.headers)?;
-    let mut store = timeout(Duration::from_millis(250), service.playlists.lock_owned())
+    let mut store = timeout(STORE_LOCK_TIMEOUT, service.playlists.lock_owned())
         .await
         .map_err(|_| ServiceError::Busy)?;
     let failure = if input.is_some() {
