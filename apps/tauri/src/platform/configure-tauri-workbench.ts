@@ -1,5 +1,6 @@
 import { AppError } from '@any-music/core'
 import { configureWorkbenchRuntime } from '@any-music/music-workbench'
+import { createBackendMediaHttpClient, createBackendMusicSources } from '@any-music/service-client'
 import { invoke } from '@tauri-apps/api/core'
 
 import { AccountRuntime } from '../features/accounts/account-runtime'
@@ -12,10 +13,14 @@ import {
   builtInUiThemes,
 } from '../features/plugins/built-in-workbench-modules'
 import { androidPlaybackEnvironment } from './android-playback-environment'
+import { tauriBackendSession } from './backend-session'
 import { nativeDownloadScheduler } from './native-download-scheduler'
 import { createNativeHttpClient } from './native-http'
-import { nativePackagePreview, nativePluginAuthority } from './native-plugin-authority'
-import { configureSourceAccountSelection } from './native-plugin-authority'
+import {
+  configureSourceAccountSelection,
+  nativePackagePreview,
+  nativePluginAuthority,
+} from './native-plugin-authority'
 import { pickNativeLocalFile } from './pick-local-file'
 import { createTauriPlaylistCoverCache } from './playlist-cover-cache'
 import { prepareNativeMedia } from './prepare-native-media'
@@ -25,6 +30,8 @@ import { loadRuntimeCapabilities, requireRuntimeCapability } from './runtime-cap
 import type { NativeRuntimeCapabilities } from './runtime-capabilities'
 import { loadSidebarCollapsePreference } from './sidebar-collapse-preference'
 import { verifyNativeDownload } from './verify-native-download'
+
+export { tauriBackendSession } from './backend-session'
 
 let configuredCapabilities: Readonly<NativeRuntimeCapabilities> | undefined
 export function getNativeRuntimeCapabilities(): Readonly<NativeRuntimeCapabilities> {
@@ -78,25 +85,60 @@ export async function configureTauriWorkbench(): Promise<void> {
     )
   }
   if (capabilities.form === 'desktop') await accountRuntime.refreshSourcePlatforms()
+  const useUnifiedBackend = tauriBackendSession.isConnected.value
   const [storage, sidebarCollapsePreference] = await Promise.all([
-    createProductStorage(),
+    useUnifiedBackend
+      ? Promise.resolve(tauriBackendSession.getActiveStorage())
+      : createProductStorage(),
     capabilities.form === 'desktop' ? loadSidebarCollapsePreference() : undefined,
   ])
   const externalPlugins = capabilities.externalPlugins
   const modules = createBuiltInWorkbenchModules(capabilities.form)
-  const sources =
+  const nativeSources =
     capabilities.accountTransport === 'provided'
       ? createBuiltInMusicSources(accountRuntime, capabilities.form)
       : createUnavailableMusicSources(capabilities.form)
-  // These newly constructed facades belong to this composition. Account HTTP
-  // does not imply a media adapter; reject before descriptor or grant requests.
-  if (capabilities.media !== 'provided')
+  // When connected to the unified Rust backend, Bilibili & NetEase run through the shared
+  // backend accounts/HTTP/media grants, while Douyin stays on native WebView2.
+  const sources = useUnifiedBackend
+    ? [
+        ...createBackendMusicSources(
+          tauriBackendSession.accountRuntime,
+          capabilities.form === 'mobile' ? { platforms: ['bilibili'] } : {},
+        ),
+        ...nativeSources.filter((source) => source.descriptor.id === 'douyin'),
+      ]
+    : nativeSources
+  if (capabilities.media !== 'provided' && !useUnifiedBackend)
     for (const source of sources)
       source.resolveMedia = async () => {
         throw new AppError('unsupported-operation', '此运行端暂不支持媒体播放与下载。')
       }
+
+  const nativeHttp =
+    capabilities.accountTransport === 'provided'
+      ? createNativeHttpClient()
+      : {
+          request: async () => {
+            throw new AppError('unsupported-operation', '此运行端暂不支持来源网络请求。')
+          },
+        }
+  const backendMediaHttp = createBackendMediaHttpClient(() => tauriBackendSession.getApiClient())
+  const http = useUnifiedBackend
+    ? {
+        request: (input: Parameters<typeof nativeHttp.request>[0]) => {
+          if (input.url.includes('/api/v1/media/')) {
+            return backendMediaHttp.request(input)
+          }
+          return nativeHttp.request(input)
+        },
+      }
+    : nativeHttp
+
   configureWorkbenchRuntime({
-    playlistCovers: createTauriPlaylistCoverCache(),
+    playlistCovers: useUnifiedBackend
+      ? tauriBackendSession.getActivePlaylistCovers()
+      : createTauriPlaylistCoverCache(),
     resourceCache: nativeResourceCache,
     resolveArtwork: capabilities.media === 'provided' ? resolveNativeArtwork : undefined,
     playbackEnvironment:
@@ -121,19 +163,16 @@ export async function configureTauriWorkbench(): Promise<void> {
     },
     storage,
     sidebarCollapsePreference,
-    http:
-      capabilities.accountTransport === 'provided'
-        ? createNativeHttpClient()
-        : {
-            request: async () => {
-              throw new AppError('unsupported-operation', '此运行端暂不支持来源网络请求。')
-            },
-          },
-    // Source factories bind their own account HTTP/CDP ports. Gate construction too,
-    // rather than relying only on the workbench's generic HTTP adapter.
+    http,
     builtInMusicSources: sources,
     configureProxy: () => {},
     openLogin: (_, platformId) => {
+      if (useUnifiedBackend && (platformId === 'bilibili' || platformId === 'netease')) {
+        window.dispatchEvent(
+          new CustomEvent('any-music:open-backend-account-login', { detail: platformId }),
+        )
+        return
+      }
       requireRuntimeCapability(capabilities.accountTransport, '账号登录')
       const accountPlatform =
         accountRuntime.sourcePlatforms.value.find((p) => p.pluginId === platformId)?.id ??
@@ -143,8 +182,25 @@ export async function configureTauriWorkbench(): Promise<void> {
       )
     },
     canHide: false,
-    subscribeSourceInvalidation: accountRuntime.subscribeSourceInvalidation,
+    subscribeSourceInvalidation: useUnifiedBackend
+      ? (listener) => {
+          const unsubNative = accountRuntime.subscribeSourceInvalidation(listener)
+          const unsubBackend =
+            tauriBackendSession.accountRuntime.subscribeSourceInvalidation(listener)
+          return () => {
+            unsubNative()
+            unsubBackend()
+          }
+        }
+      : accountRuntime.subscribeSourceInvalidation,
     prepareMedia: (_, source) => {
+      if (
+        useUnifiedBackend &&
+        source.type === 'remote-url' &&
+        source.url.includes('/api/v1/media/')
+      ) {
+        return Promise.resolve(source)
+      }
       requireRuntimeCapability(capabilities.media, '媒体播放')
       return prepareNativeMedia(source)
     },

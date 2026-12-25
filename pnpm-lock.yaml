@@ -147,6 +147,9 @@ importers:
       '@any-music/plugin-vm':
         specifier: workspace:*
         version: link:../../packages/plugin-vm
+      '@any-music/service-client':
+        specifier: workspace:*
+        version: link:../../packages/service-client
       '@any-music/theme-default':
         specifier: workspace:*
         version: link:../../packages/theme-default
@@ -211,21 +214,15 @@ importers:
       '@any-music/plugin-center':
         specifier: workspace:*
         version: link:../../packages/plugin-center
-      '@any-music/plugin-source-bilibili':
-        specifier: workspace:*
-        version: link:../../packages/plugin-source-bilibili
-      '@any-music/plugin-source-douyin':
-        specifier: workspace:*
-        version: link:../../packages/plugin-source-douyin
-      '@any-music/plugin-source-netease':
-        specifier: workspace:*
-        version: link:../../packages/plugin-source-netease
       '@any-music/plugin-tag-management':
         specifier: workspace:*
         version: link:../../packages/plugin-tag-management
       '@any-music/plugin-ui-vue':
         specifier: workspace:*
         version: link:../../packages/plugin-ui-vue
+      '@any-music/service-client':
+        specifier: workspace:*
+        version: link:../../packages/service-client
       '@any-music/theme-default':
         specifier: workspace:*
         version: link:../../packages/theme-default
@@ -272,9 +269,15 @@ importers:
       '@any-music/music-workbench':
         specifier: workspace:*
         version: link:../../packages/music-workbench
+      '@any-music/plugin-tag-management':
+        specifier: workspace:*
+        version: link:../../packages/plugin-tag-management
       '@any-music/plugin-ui-vue':
         specifier: workspace:*
         version: link:../../packages/plugin-ui-vue
+      '@any-music/service-client':
+        specifier: workspace:*
+        version: link:../../packages/service-client
       '@any-music/theme-default':
         specifier: workspace:*
         version: link:../../packages/theme-default
@@ -720,6 +723,61 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@types/node@24.13.3)(jsdom@29.1.1)(vite@8.2.4(@types/node@24.13.3)(jiti@2.6.1)(sass@1.103.1))
+
+  packages/service-client:
+    dependencies:
+      '@any-music/core':
+        specifier: workspace:*
+        version: link:../core
+      '@any-music/music-workbench':
+        specifier: workspace:*
+        version: link:../music-workbench
+      '@any-music/network-routing':
+        specifier: workspace:*
+        version: link:../network-routing
+      '@any-music/plugin-center':
+        specifier: workspace:*
+        version: link:../plugin-center
+      '@any-music/plugin-source-bilibili':
+        specifier: workspace:*
+        version: link:../plugin-source-bilibili
+      '@any-music/plugin-source-netease':
+        specifier: workspace:*
+        version: link:../plugin-source-netease
+      '@any-music/ui':
+        specifier: workspace:*
+        version: link:../ui
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
+      vue:
+        specifier: 'catalog:'
+        version: 3.5.44(typescript@6.0.3)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
+      '@vitejs/plugin-vue':
+        specifier: 'catalog:'
+        version: 6.0.8(vite@8.2.4(@types/node@24.13.3)(jiti@2.6.1)(sass@1.103.1))(vue@3.5.44(typescript@6.0.3))
+      jsdom:
+        specifier: 'catalog:'
+        version: 29.1.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.2.4(@types/node@24.13.3)(jiti@2.6.1)(sass@1.103.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@types/node@24.13.3)(jsdom@29.1.1)(vite@8.2.4(@types/node@24.13.3)(jiti@2.6.1)(sass@1.103.1))
+      vue-tsc:
+        specifier: 'catalog:'
+        version: 3.3.11(typescript@6.0.3)
 
   packages/theme-default:
     dependencies:

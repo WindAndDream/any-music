@@ -35,6 +35,7 @@
     "@any-music/plugin-tag-management": "workspace:*",
     "@any-music/plugin-ui-vue": "workspace:*",
     "@any-music/plugin-vm": "workspace:*",
+    "@any-music/service-client": "workspace:*",
     "@any-music/theme-default": "workspace:*",
     "@any-music/ui": "workspace:*",
     "@tauri-apps/api": "2.12.1",

@@ -15,6 +15,17 @@ vi.mock('@/platform/configure-tauri-workbench', async () => {
   const { AccountRuntime } = await import('@/features/accounts/account-runtime')
   return {
     accountRuntime: new AccountRuntime(),
+    tauriBackendSession: {
+      isConnected: { value: false },
+      networkSummary: { value: '' },
+      accountRuntime: {
+        accounts: { value: [] },
+        selectedAccountIds: { value: {} },
+        getTrackAccountName: () => undefined,
+        getSelectedAccountName: () => undefined,
+        selectAccount: vi.fn(),
+      },
+    },
     getNativeRuntimeCapabilities: () => ({
       platform: 'windows',
       form: 'desktop',

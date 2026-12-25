@@ -251,6 +251,45 @@ describe('native capability driven composition', () => {
     const runtime = host.configure.mock.calls[0]![0]
     expect(typeof runtime.pickLocalFile).toBe('function')
   })
+
+  it('routes Bilibili and NetEase to the unified Rust backend while keeping Douyin native when connected', async () => {
+    const nativeDouyin = {
+      descriptor: { id: 'douyin', name: '抖音' },
+      resolveMedia: vi.fn(),
+    } as unknown as MusicSourcePlugin
+    const nativeBilibili = {
+      descriptor: { id: 'bilibili', name: '哔哩哔哩' },
+      resolveMedia: vi.fn(),
+    } as unknown as MusicSourcePlugin
+    host.createSources.mockReturnValue([nativeBilibili, nativeDouyin])
+    host.invoke.mockResolvedValue({
+      form: 'desktop',
+      externalPlugins: 'sandboxed',
+      accountTransport: 'provided',
+      media: 'provided',
+      nativeSave: 'provided',
+    })
+
+    const { tauriBackendSession } = await import('../../src/platform/configure-tauri-workbench')
+    const connectedSpy = vi
+      .spyOn(tauriBackendSession.isConnected, 'value', 'get')
+      .mockReturnValue(true)
+    try {
+      await configureTauriWorkbench()
+      const runtime = host.configure.mock.calls[0]![0]
+      expect(
+        runtime.builtInMusicSources.map(
+          (source: { descriptor: { id: string } }) => source.descriptor.id,
+        ),
+      ).toEqual(['bilibili', 'netease', 'douyin'])
+      expect(runtime.builtInMusicSources[0]).not.toBe(nativeBilibili)
+      expect(runtime.builtInMusicSources[2]).toBe(nativeDouyin)
+      expect(runtime.storage).toBe(tauriBackendSession.getActiveStorage())
+      expect(runtime.playlistCovers).toBe(tauriBackendSession.getActivePlaylistCovers())
+    } finally {
+      connectedSpy.mockRestore()
+    }
+  })
 })
 
 vi.mock('../../src/features/plugins/built-in-themes', () => ({
