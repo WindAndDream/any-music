@@ -10,8 +10,20 @@ workspace = true
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+cookie_store = { version = "0.22", features = ["serde_json"] }
 dirs = "7"
+futures-util = "0.3"
 jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = [
+  "rustls-tls",
+  "json",
+  "cookies",
+  "stream",
+] }
+reqwest_cookie_store = "0.9"
 rusqlite = { version = "=0.41.1", default-features = false, features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -25,13 +37,13 @@ tokio = { version = "1", features = [
   "sync",
   "time",
 ] }
+tokio-util = "0.7"
 tower-http = { version = "0.6", features = ["fs"] }
 unicode-normalization = "0.1"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
 pkcs8 = { version = "0.11", features = ["pem"] }
 rsa = "0.10"
 tempfile = "3"

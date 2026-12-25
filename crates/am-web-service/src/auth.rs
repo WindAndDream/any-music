@@ -91,13 +91,7 @@ impl IdentityMode {
                     .get(header::AUTHORIZATION)
                     .and_then(|value| value.to_str().ok()),
             ),
-            Self::Local
-                if headers
-                    .get("sec-fetch-site")
-                    .is_some_and(|value| value == "same-origin") =>
-            {
-                Ok(Actor::local_installation())
-            }
+            Self::Local if is_trusted_local_client(headers) => Ok(Actor::local_installation()),
             Self::Local => Err(ServiceError::Forbidden),
         }
     }
@@ -107,5 +101,45 @@ impl IdentityMode {
             Self::Bearer(_) => "remote-service",
             Self::Local => "local-service",
         }
+    }
+}
+
+fn is_trusted_local_client(headers: &HeaderMap) -> bool {
+    if headers
+        .get("sec-fetch-site")
+        .is_some_and(|value| value == "same-origin")
+    {
+        return true;
+    }
+    let client_header = headers
+        .get("x-any-music-client")
+        .and_then(|value| value.to_str().ok());
+    let sec_fetch_site = headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok());
+    let origin = headers
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok());
+
+    match client_header {
+        // Privileged Tampermonkey GM_xmlhttpRequest sends no browser cross-site Origin.
+        Some("userscript") => {
+            !matches!(sec_fetch_site, Some("cross-site" | "same-site")) && origin.is_none()
+        }
+        // Tauri desktop renderer (release & dev) or native client.
+        Some("tauri") => {
+            origin.is_none()
+                || matches!(
+                    origin,
+                    Some(
+                        "http://tauri.localhost"
+                            | "https://tauri.localhost"
+                            | "tauri://localhost"
+                            | "http://127.0.0.1:21420"
+                            | "http://localhost:21420"
+                    )
+                )
+        }
+        _ => false,
     }
 }

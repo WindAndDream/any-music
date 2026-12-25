@@ -12,8 +12,9 @@ use url::Url;
 use crate::{
     auth::Actor,
     repository::sqlite::migrations::{
-        APPLICATION_ID, SCHEMA_VERSION_V1, SCHEMA_VERSION_V2, SCHEMA_VERSION_V3, database_version,
-        has_valid_v1_playlists_table, has_valid_v2_schema, has_valid_v3_schema,
+        APPLICATION_ID, SCHEMA_VERSION_V1, SCHEMA_VERSION_V2, SCHEMA_VERSION_V3, SCHEMA_VERSION_V4,
+        database_version, has_valid_v1_playlists_table, has_valid_v2_schema, has_valid_v3_schema,
+        has_valid_v4_schema,
     },
 };
 
@@ -98,7 +99,8 @@ fn inspect(path: &Path) -> Result<Option<(i64, PlaylistCounts, usize)>, &'static
     if app_id != APPLICATION_ID
         || (user_version != SCHEMA_VERSION_V1
             && user_version != SCHEMA_VERSION_V2
-            && user_version != SCHEMA_VERSION_V3)
+            && user_version != SCHEMA_VERSION_V3
+            && user_version != SCHEMA_VERSION_V4)
     {
         return Err("unsupported-schema");
     }
@@ -113,6 +115,7 @@ fn inspect(path: &Path) -> Result<Option<(i64, PlaylistCounts, usize)>, &'static
         SCHEMA_VERSION_V1 => has_valid_v1_playlists_table(&db).map_err(|_| "invalid-structure")?,
         SCHEMA_VERSION_V2 => has_valid_v2_schema(&db).map_err(|_| "invalid-structure")?,
         SCHEMA_VERSION_V3 => has_valid_v3_schema(&db).map_err(|_| "invalid-structure")?,
+        SCHEMA_VERSION_V4 => has_valid_v4_schema(&db).map_err(|_| "invalid-structure")?,
         _ => false,
     };
     if !valid_schema {
@@ -132,7 +135,7 @@ fn scan_playlists(
 ) -> rusqlite::Result<(PlaylistCounts, usize)> {
     let query = match schema_version {
         SCHEMA_VERSION_V1 => "SELECT owner, id, name, created_at_ms FROM main.playlists",
-        SCHEMA_VERSION_V2 | SCHEMA_VERSION_V3 => {
+        SCHEMA_VERSION_V2 | SCHEMA_VERSION_V3 | SCHEMA_VERSION_V4 => {
             "SELECT owner_id, id, name, created_at_ms FROM main.playlists"
         }
         _ => return Err(rusqlite::Error::InvalidQuery),

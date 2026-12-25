@@ -19,7 +19,8 @@ pub(crate) const NAMESPACE_BODY_LIMIT_BYTES: usize = 256 * 1024;
 pub(crate) const LIBRARY_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 pub(crate) const COVER_BODY_LIMIT_BYTES: usize = 512 * 1024;
 pub(crate) const COVER_RETAIN_BODY_LIMIT_BYTES: usize = 128 * 1024;
-pub(crate) const SOURCE_GATEWAY_BODY_LIMIT_BYTES: usize = 8 * 1024;
+pub(crate) const ACCOUNT_BODY_LIMIT_BYTES: usize = 16 * 1024;
+pub(crate) const ACCOUNT_HTTP_BODY_LIMIT_BYTES: usize = 256 * 1024;
 
 pub struct RemoteServerConfig {
     pub bind: IpAddr,
@@ -29,6 +30,8 @@ pub struct RemoteServerConfig {
     pub public_key: Vec<u8>,
     pub bindings: Vec<u8>,
     pub database: PathBuf,
+    pub credential_key_file: Option<PathBuf>,
+    pub cors_origins: Vec<String>,
 }
 
 pub enum CliCommand {
@@ -87,6 +90,16 @@ impl CliCommand {
         let public_key = fs::read(required_env("AM_WEB_AUTH_PUBLIC_KEY_FILE")?)?;
         let bindings = fs::read(required_env("AM_WEB_BINDINGS_FILE")?)?;
         let database = PathBuf::from(required_env("AM_WEB_DATABASE_FILE")?);
+        let credential_key_file = env::var_os("AM_WEB_CREDENTIAL_KEY_FILE")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        let cors_origins = env::var("AM_WEB_CORS_ORIGINS")
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+            .collect();
         Ok(Self::Server(RemoteServerConfig {
             bind,
             port,
@@ -95,6 +108,8 @@ impl CliCommand {
             public_key,
             bindings,
             database,
+            credential_key_file,
+            cors_origins,
         }))
     }
 }
@@ -112,10 +127,7 @@ pub fn local_database_path() -> io::Result<PathBuf> {
 }
 
 fn validate_local_paths(dist: &Path) -> io::Result<(PathBuf, PathBuf)> {
-    if !dist.join("index.html").is_file()
-        || !dist.join("remote.html").is_file()
-        || !dist.join("assets").is_dir()
-    {
+    if !dist.join("index.html").is_file() || !dist.join("assets").is_dir() {
         return Err(io::Error::other(
             "Web build not found. Run pnpm build:web first.",
         ));

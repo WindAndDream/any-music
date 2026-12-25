@@ -80,7 +80,7 @@ fn fresh_v2_bootstrap_creates_schema_wal_and_enforces_constraints() {
 
     {
         let store = SqliteStore::open(&path).unwrap();
-        assert_eq!(store.schema_version(), 3);
+        assert_eq!(store.schema_version(), 4);
         // Second open on the same file must be rejected by the exclusive process lock.
         assert!(SqliteStore::open(&path).is_err());
     }
@@ -100,7 +100,7 @@ fn fresh_v2_bootstrap_creates_schema_wal_and_enforces_constraints() {
         .pragma_query_value(None, "journal_mode", |row| row.get(0))
         .unwrap();
     assert_eq!(app_id, 0x414d5750);
-    assert_eq!(user_version, 3);
+    assert_eq!(user_version, 4);
     assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
 
     let migrations: Vec<(i64, String)> = db
@@ -116,6 +116,7 @@ fn fresh_v2_bootstrap_creates_schema_wal_and_enforces_constraints() {
             (1, "0001_v1_baseline".to_owned()),
             (2, "0002_library_v2".to_owned()),
             (3, "0003_playlist_covers_v3".to_owned()),
+            (4, "0004_source_accounts_v4".to_owned()),
         ]
     );
 
@@ -256,13 +257,13 @@ async fn migrates_v1_losslessly_and_rejects_corrupt_duplicates_without_data_loss
     shutdown_tx.send(()).unwrap();
     server.await.unwrap();
 
-    // After graceful shutdown, WAL is truncated cleanly and schema is v3.
+    // After graceful shutdown, WAL is truncated cleanly and schema is v4.
     assert!(!has_sqlite_sidecars(&v1_path));
     let db = Connection::open(&v1_path).unwrap();
     let version: i64 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
     let user_count: i64 = db
         .query_row("SELECT COUNT(*) FROM users", [], |row| row.get(0))
         .unwrap();
@@ -395,7 +396,7 @@ async fn wal_read_pool_serves_reads_while_writer_is_stalled_and_checkpoints_on_s
     server.await.unwrap();
     assert!(!has_sqlite_sidecars(&path));
     let report = serde_json::to_value(inspect_local_playlists(&path)).unwrap();
-    assert_eq!(report["schemaVersion"], 3);
+    assert_eq!(report["schemaVersion"], 4);
     assert_eq!(report["counts"]["playlists"], 2);
 }
 
@@ -453,7 +454,7 @@ async fn health_and_method_allow_headers_follow_route_contracts() {
     assert_eq!(remote_health.headers()["x-content-type-options"], "nosniff");
     assert_eq!(
         remote_health.json::<Value>().await.unwrap(),
-        json!({ "status": "ok", "mode": "remote-service", "schemaVersion": 3 })
+        json!({ "status": "ok", "mode": "remote-service", "schemaVersion": 4 })
     );
 
     // Unsupported methods carry exact per-route Allow headers and structured AppErrorState.
@@ -498,7 +499,7 @@ async fn health_and_method_allow_headers_follow_route_contracts() {
     assert_eq!(local_health.headers()["x-frame-options"], "DENY");
     assert_eq!(
         local_health.json::<Value>().await.unwrap(),
-        json!({ "status": "ok", "mode": "local-service", "schemaVersion": 3 })
+        json!({ "status": "ok", "mode": "local-service", "schemaVersion": 4 })
     );
 
     let bad_host = client
@@ -531,8 +532,10 @@ fn migrates_v2_to_v3_losslessly_and_adds_playlist_covers_table() {
              VALUES ('web-local', 'Tester', 3, 500, 1000, 1000);
              INSERT INTO playlists (owner_id, id, sort_order, name, name_normalized, revision, created_at_ms, updated_at_ms)
              VALUES ('web-local', 'playlist:keep-1', 0, 'V2 Playlist', 'v2 playlist', 1, 1000, 1000);
+             DROP TABLE source_account_credentials;
+             DROP TABLE source_accounts;
              DROP TABLE playlist_covers;
-             DELETE FROM schema_migrations WHERE version = 3;
+             DELETE FROM schema_migrations WHERE version IN (3, 4);
              PRAGMA user_version = 2;",
         )
         .unwrap();
@@ -544,16 +547,16 @@ fn migrates_v2_to_v3_losslessly_and_adds_playlist_covers_table() {
     assert_eq!(before["schemaVersion"], 2);
     assert_eq!(before["counts"]["playlists"], 1);
 
-    // Opening with SqliteStore upgrades v2 -> v3 losslessly and checkpoints cleanly on drop.
+    // Opening with SqliteStore upgrades v2 -> v3 -> v4 losslessly and checkpoints cleanly on drop.
     {
         let store = SqliteStore::open(&v2_path).unwrap();
-        assert_eq!(store.schema_version(), 3);
+        assert_eq!(store.schema_version(), 4);
     }
     assert!(!has_sqlite_sidecars(&v2_path));
 
     let after = serde_json::to_value(inspect_local_playlists(&v2_path)).unwrap();
     assert_eq!(after["status"], "checked");
-    assert_eq!(after["schemaVersion"], 3);
+    assert_eq!(after["schemaVersion"], 4);
     assert_eq!(after["counts"]["playlists"], 1);
 
     let db = Connection::open(&v2_path).unwrap();

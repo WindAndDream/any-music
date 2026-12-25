@@ -4,9 +4,9 @@ use std::{
 };
 
 use am_web_service::{
-    IdentityResolver, SqliteStore,
+    CredentialVault, IdentityResolver, ServiceRuntimeOptions, SqliteStore,
     config::{CliCommand, RemoteServerConfig},
-    inspect_local_playlists, local_workbench_router, playlist_router,
+    inspect_local_playlists, local_workbench_router_with_options, playlist_router_with_options,
 };
 use tokio::net::TcpListener;
 
@@ -38,9 +38,21 @@ async fn run_remote(config: RemoteServerConfig) -> Result<(), Box<dyn std::error
     )
     .map_err(io::Error::other)?;
     let store = open_database(&config.database)?;
+    let vault = match &config.credential_key_file {
+        Some(path) => Some(CredentialVault::load_key_file(path)?),
+        None => None,
+    };
     let listener = TcpListener::bind(SocketAddr::new(config.bind, config.port)).await?;
-    println!("Any Music Web playlist service is listening.");
-    let router = playlist_router(identity, store);
+    println!("Any Music backend service is listening.");
+    let router = playlist_router_with_options(
+        identity,
+        store,
+        ServiceRuntimeOptions {
+            vault,
+            cors_origins: config.cors_origins,
+            ..Default::default()
+        },
+    );
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
         .await?;
@@ -54,8 +66,9 @@ async fn run_local(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     let store = open_database(database)?;
-    println!("Any Music Web is available at http://127.0.0.1:{port}/");
-    let router = local_workbench_router(port, dist, store);
+    println!("Any Music local backend is available at http://127.0.0.1:{port}/");
+    let router =
+        local_workbench_router_with_options(port, dist, store, ServiceRuntimeOptions::default());
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
         .await?;
@@ -64,7 +77,7 @@ async fn run_local(
 
 fn open_database(database: &std::path::Path) -> io::Result<SqliteStore> {
     SqliteStore::open(database)
-        .map_err(|_| io::Error::other("Cannot open the Web playlist database."))
+        .map_err(|_| io::Error::other("Cannot open the Any Music SQLite database."))
 }
 
 async fn shutdown() {

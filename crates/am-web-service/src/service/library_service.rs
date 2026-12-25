@@ -261,6 +261,8 @@ fn map_write_error(error: RepoError) -> ServiceError {
         RepoError::UserRetired => ServiceError::Forbidden,
         RepoError::Busy => ServiceError::Busy,
         RepoError::ReadFailed => ServiceError::ReadFailed,
-        RepoError::WriteFailed => ServiceError::WriteFailed,
+        RepoError::WriteFailed
+        | RepoError::DuplicateAccountName
+        | RepoError::DuplicateAccountIdentity => ServiceError::WriteFailed,
     }
 }

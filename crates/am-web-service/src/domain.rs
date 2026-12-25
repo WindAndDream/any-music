@@ -1,3 +1,4 @@
+pub(crate) mod account;
 pub(crate) mod cover;
 pub(crate) mod library;
 pub(crate) mod normalization;

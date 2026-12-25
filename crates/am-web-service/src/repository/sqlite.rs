@@ -1,3 +1,4 @@
+mod account_repo;
 mod cover_repo;
 mod library_repo;
 pub(crate) mod migrations;
@@ -31,6 +32,7 @@ pub struct SqliteStore {
 }
 
 struct SqliteStoreInner {
+    db_path: Option<PathBuf>,
     is_file_backed: bool,
     writer: Arc<AsyncMutex<Option<Connection>>>,
     read_permits: Arc<Semaphore>,
@@ -115,6 +117,7 @@ impl SqliteStore {
         let permit_count = readers.len();
         Ok(Self {
             inner: Arc::new(SqliteStoreInner {
+                db_path: is_file_backed.then(|| path.to_path_buf()),
                 is_file_backed,
                 writer: Arc::new(AsyncMutex::new(Some(writer))),
                 read_permits: Arc::new(Semaphore::new(permit_count)),
@@ -126,6 +129,10 @@ impl SqliteStore {
 
     pub fn schema_version(&self) -> i64 {
         CURRENT_SCHEMA_VERSION
+    }
+
+    pub fn db_path(&self) -> Option<&Path> {
+        self.inner.db_path.as_deref()
     }
 
     pub(crate) async fn ping(&self) -> Result<(), RepoError> {

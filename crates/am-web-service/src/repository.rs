@@ -4,6 +4,7 @@ pub(crate) mod sqlite;
 use std::future::Future;
 
 use crate::domain::{
+    account::{AccountStatusUpdate, SourceAccount, ValidatedAccountPatch, ValidatedNewAccount},
     cover::{CoverMetadata, StoredCover, ValidatedCoverRetain, ValidatedCoverUpload},
     library::{
         LibraryImportCounts, LibrarySettings, LibrarySnapshot, NamespaceEntry, NamespaceListResult,
@@ -24,6 +25,8 @@ pub(crate) enum RepoError {
     NotFound,
     RevisionConflict,
     DuplicatePlaylistName,
+    DuplicateAccountName,
+    DuplicateAccountIdentity,
     LimitExceeded,
     MissingTrackReference,
     CircularCustomTrack,
@@ -190,4 +193,66 @@ pub(crate) trait CoverRepository: Send + Sync {
         owner_id: String,
         retain: ValidatedCoverRetain,
     ) -> impl Future<Output = Result<usize, RepoError>> + Send;
+}
+
+pub(crate) trait AccountRepository: Send + Sync {
+    fn list_accounts(
+        &self,
+        owner_id: String,
+    ) -> impl Future<Output = Result<Vec<SourceAccount>, RepoError>> + Send;
+
+    fn get_account(
+        &self,
+        owner_id: String,
+        account_id: String,
+    ) -> impl Future<Output = Result<SourceAccount, RepoError>> + Send;
+
+    fn create_account(
+        &self,
+        owner_id: String,
+        account: ValidatedNewAccount,
+        max_accounts: i64,
+    ) -> impl Future<Output = Result<SourceAccount, RepoError>> + Send;
+
+    fn update_account(
+        &self,
+        owner_id: String,
+        account_id: String,
+        patch: ValidatedAccountPatch,
+    ) -> impl Future<Output = Result<SourceAccount, RepoError>> + Send;
+
+    fn delete_account(
+        &self,
+        owner_id: String,
+        account_id: String,
+    ) -> impl Future<Output = Result<(), RepoError>> + Send;
+
+    fn load_account_credentials(
+        &self,
+        owner_id: String,
+        account_id: String,
+    ) -> impl Future<Output = Result<Option<Vec<u8>>, RepoError>> + Send;
+
+    fn save_account_credentials(
+        &self,
+        owner_id: String,
+        account_id: String,
+        ciphertext: Vec<u8>,
+    ) -> impl Future<Output = Result<(), RepoError>> + Send;
+
+    fn commit_account_login(
+        &self,
+        owner_id: String,
+        account_id: String,
+        platform_user_id: String,
+        platform_nickname: Option<String>,
+        ciphertext: Vec<u8>,
+    ) -> impl Future<Output = Result<SourceAccount, RepoError>> + Send;
+
+    fn update_account_status(
+        &self,
+        owner_id: String,
+        account_id: String,
+        update: AccountStatusUpdate,
+    ) -> impl Future<Output = Result<SourceAccount, RepoError>> + Send;
 }

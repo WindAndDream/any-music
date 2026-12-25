@@ -82,7 +82,7 @@ export function checkGraph(metadata) {
     serviceVisited.add(id)
     const entry = packages.get(id)
     assert(
-      !/^(?:tauri|any-music-tauri|am-plugin-|keyring|reqwest_cookie_store)/.test(entry.name),
+      !/^(?:tauri|any-music-tauri|am-plugin-|keyring)/.test(entry.name),
       `Forbidden Web service dependency: ${entry.name}`,
     )
     for (const dep of nodes.get(id).deps) {

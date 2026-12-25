@@ -12,7 +12,8 @@ pub(crate) const APPLICATION_ID: i64 = 0x414d5750;
 pub(crate) const SCHEMA_VERSION_V1: i64 = 1;
 pub(crate) const SCHEMA_VERSION_V2: i64 = 2;
 pub(crate) const SCHEMA_VERSION_V3: i64 = 3;
-pub(crate) const CURRENT_SCHEMA_VERSION: i64 = SCHEMA_VERSION_V3;
+pub(crate) const SCHEMA_VERSION_V4: i64 = 4;
+pub(crate) const CURRENT_SCHEMA_VERSION: i64 = SCHEMA_VERSION_V4;
 pub(crate) const DEFAULT_HISTORY_LIMIT: i64 = 500;
 
 const V1_BASELINE_NAME: &str = "0001_v1_baseline";
@@ -21,10 +22,13 @@ const V2_LIBRARY_NAME: &str = "0002_library_v2";
 const V2_LIBRARY_SQL: &str = include_str!("sql/0002_library_v2.sql");
 const V3_COVERS_NAME: &str = "0003_playlist_covers_v3";
 const V3_COVERS_SQL: &str = include_str!("sql/0003_playlist_covers_v3.sql");
+const V4_ACCOUNTS_NAME: &str = "0004_source_accounts_v4";
+const V4_ACCOUNTS_SQL: &str = include_str!("sql/0004_source_accounts_v4.sql");
 
 pub(crate) const V1_PLAYLISTS_COLUMNS: &str = "sequence:INTEGER:0:1|owner:TEXT:1:0|id:TEXT:1:0|name:TEXT:1:0|description:TEXT:0:0|created_at_ms:INTEGER:1:0";
 pub(crate) const V2_PLAYLISTS_COLUMNS: &str = "owner_id:TEXT:1:1|id:TEXT:1:2|sort_order:INTEGER:1:0|name:TEXT:1:0|name_normalized:TEXT:1:0|description:TEXT:0:0|cover_ref:TEXT:0:0|revision:INTEGER:1:0|created_at_ms:INTEGER:1:0|updated_at_ms:INTEGER:1:0";
 pub(crate) const V3_COVERS_COLUMNS: &str = "owner_id:TEXT:1:1|cover_id:TEXT:1:2|mime_type:TEXT:1:0|size_bytes:INTEGER:1:0|sha256:TEXT:1:0|data:BLOB:1:0|created_at_ms:INTEGER:1:0";
+pub(crate) const V4_ACCOUNT_TABLES: &[&str] = &["source_accounts", "source_account_credentials"];
 pub(crate) const V2_REQUIRED_TABLES: &[&str] = &[
     "schema_migrations",
     "users",
@@ -66,6 +70,10 @@ pub(crate) fn v3_checksum() -> String {
     sql_checksum(V3_COVERS_SQL)
 }
 
+pub(crate) fn v4_checksum() -> String {
+    sql_checksum(V4_ACCOUNTS_SQL)
+}
+
 pub(crate) fn has_valid_v1_playlists_table(db: &Connection) -> rusqlite::Result<bool> {
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_list
@@ -86,23 +94,51 @@ pub(crate) fn has_valid_v2_schema(db: &Connection) -> rusqlite::Result<bool> {
 }
 
 pub(crate) fn has_valid_v3_schema(db: &Connection) -> rusqlite::Result<bool> {
-    if !has_valid_v2_tables(db)? {
-        return Ok(false);
-    }
-    let covers_ok = db
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_list
-             WHERE schema = 'main' AND name = 'playlist_covers' AND type = 'table' AND strict = 1 AND ncol = 7)
-             AND (SELECT group_concat(name || ':' || type || ':' || \"notnull\" || ':' || pk, '|')
-                  FROM (SELECT * FROM pragma_table_info('playlist_covers') ORDER BY cid)) = ?1",
-            [V3_COVERS_COLUMNS],
-            |row| row.get::<_, Option<bool>>(0),
-        )?
-        .unwrap_or(false);
-    if !covers_ok {
+    if !has_valid_v3_tables(db)? {
         return Ok(false);
     }
     verify_recorded_migrations(db, SCHEMA_VERSION_V3)
+}
+
+pub(crate) fn has_valid_v4_schema(db: &Connection) -> rusqlite::Result<bool> {
+    if !has_valid_v3_tables(db)? {
+        return Ok(false);
+    }
+    for table in V4_ACCOUNT_TABLES {
+        let exists: bool = db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_list
+             WHERE schema = 'main' AND name = ?1 AND type = 'table' AND strict = 1)",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Ok(false);
+        }
+    }
+    let fk_violations: bool = db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_check)",
+        [],
+        |row| row.get(0),
+    )?;
+    if fk_violations {
+        return Ok(false);
+    }
+    verify_recorded_migrations(db, SCHEMA_VERSION_V4)
+}
+
+fn has_valid_v3_tables(db: &Connection) -> rusqlite::Result<bool> {
+    if !has_valid_v2_tables(db)? {
+        return Ok(false);
+    }
+    db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_list
+         WHERE schema = 'main' AND name = 'playlist_covers' AND type = 'table' AND strict = 1 AND ncol = 7)
+         AND (SELECT group_concat(name || ':' || type || ':' || \"notnull\" || ':' || pk, '|')
+              FROM (SELECT * FROM pragma_table_info('playlist_covers') ORDER BY cid)) = ?1",
+        [V3_COVERS_COLUMNS],
+        |row| row.get::<_, Option<bool>>(0),
+    )
+    .map(|value| value.unwrap_or(false))
 }
 
 fn has_valid_v2_tables(db: &Connection) -> rusqlite::Result<bool> {
@@ -161,29 +197,44 @@ fn verify_recorded_migrations(db: &Connection, target_version: i64) -> rusqlite:
     if target_version >= SCHEMA_VERSION_V3 {
         expected.push((SCHEMA_VERSION_V3, V3_COVERS_NAME.to_owned(), v3_checksum()));
     }
+    if target_version >= SCHEMA_VERSION_V4 {
+        expected.push((
+            SCHEMA_VERSION_V4,
+            V4_ACCOUNTS_NAME.to_owned(),
+            v4_checksum(),
+        ));
+    }
     Ok(rows == expected)
 }
 
 pub(crate) fn run_migrations(db: &mut Connection) -> rusqlite::Result<()> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     match database_version(&tx)? {
+        (APPLICATION_ID, SCHEMA_VERSION_V4) => {
+            if !has_valid_v4_schema(&tx)? {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+        }
         (APPLICATION_ID, SCHEMA_VERSION_V3) => {
             if !has_valid_v3_schema(&tx)? {
                 return Err(rusqlite::Error::InvalidQuery);
             }
+            migrate_v3_to_v4(&tx)?;
         }
         (APPLICATION_ID, SCHEMA_VERSION_V2) => {
             if !has_valid_v2_schema(&tx)? {
                 return Err(rusqlite::Error::InvalidQuery);
             }
             migrate_v2_to_v3(&tx)?;
+            migrate_v3_to_v4(&tx)?;
         }
         (APPLICATION_ID, SCHEMA_VERSION_V1) => {
             migrate_v1_to_v2(&tx)?;
             migrate_v2_to_v3(&tx)?;
+            migrate_v3_to_v4(&tx)?;
         }
         (0, 0) if is_empty_database(&tx)? => {
-            bootstrap_v3(&tx)?;
+            bootstrap_v4(&tx)?;
         }
         _ => return Err(rusqlite::Error::InvalidQuery),
     }
@@ -198,10 +249,11 @@ fn is_empty_database(tx: &Transaction<'_>) -> rusqlite::Result<bool> {
     Ok(!has_objects)
 }
 
-fn bootstrap_v3(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+fn bootstrap_v4(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     let now_ms = current_time_ms()?;
     tx.execute_batch(V2_LIBRARY_SQL)?;
     tx.execute_batch(V3_COVERS_SQL)?;
+    tx.execute_batch(V4_ACCOUNTS_SQL)?;
     record_migration(
         tx,
         SCHEMA_VERSION_V1,
@@ -223,8 +275,15 @@ fn bootstrap_v3(tx: &Transaction<'_>) -> rusqlite::Result<()> {
         &v3_checksum(),
         now_ms,
     )?;
+    record_migration(
+        tx,
+        SCHEMA_VERSION_V4,
+        V4_ACCOUNTS_NAME,
+        &v4_checksum(),
+        now_ms,
+    )?;
     tx.pragma_update(None, "application_id", APPLICATION_ID)?;
-    tx.pragma_update(None, "user_version", SCHEMA_VERSION_V3)?;
+    tx.pragma_update(None, "user_version", SCHEMA_VERSION_V4)?;
     Ok(())
 }
 
@@ -240,6 +299,23 @@ fn migrate_v2_to_v3(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     )?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION_V3)?;
     if !has_valid_v3_schema(tx)? {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    Ok(())
+}
+
+fn migrate_v3_to_v4(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    let now_ms = current_time_ms()?;
+    tx.execute_batch(V4_ACCOUNTS_SQL)?;
+    record_migration(
+        tx,
+        SCHEMA_VERSION_V4,
+        V4_ACCOUNTS_NAME,
+        &v4_checksum(),
+        now_ms,
+    )?;
+    tx.pragma_update(None, "user_version", SCHEMA_VERSION_V4)?;
+    if !has_valid_v4_schema(tx)? {
         return Err(rusqlite::Error::InvalidQuery);
     }
     Ok(())

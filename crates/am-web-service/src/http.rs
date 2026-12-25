@@ -1,32 +1,42 @@
+mod accounts;
 mod covers;
 mod extractors;
 mod health;
 mod library;
+mod media;
 mod playlists;
-mod sources;
 mod static_files;
 
 use std::{path::Path, sync::Arc};
 
 use axum::{
     Router,
-    extract::Request,
-    http::{HeaderValue, header},
+    extract::{Request, State},
+    http::{HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{delete, get, patch, post, put},
 };
 
 use crate::{
     auth::{IdentityMode, IdentityResolver},
+    crypto::CredentialVault,
     error::ServiceError,
     repository::sqlite::SqliteStore,
     service::{
-        cover_service::CoverService, library_service::LibraryService,
+        account_service::{AccountService, AccountUpstreamConfig},
+        cover_service::CoverService,
+        library_service::LibraryService,
         playlist_service::PlaylistService,
     },
-    source_gateway::SourceGatewayRegistry,
 };
+
+#[derive(Clone, Default)]
+pub struct ServiceRuntimeOptions {
+    pub vault: Option<CredentialVault>,
+    pub upstream: AccountUpstreamConfig,
+    pub cors_origins: Vec<String>,
+}
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -34,51 +44,68 @@ pub(crate) struct AppState {
     pub(crate) playlists: Arc<PlaylistService<SqliteStore>>,
     pub(crate) library: Arc<LibraryService<SqliteStore>>,
     pub(crate) covers: Arc<CoverService<SqliteStore>>,
-    pub(crate) sources: SourceGatewayRegistry,
+    pub(crate) accounts: Arc<AccountService<SqliteStore>>,
     pub(crate) store: SqliteStore,
 }
 
-pub fn playlist_router(identity: IdentityResolver, store: SqliteStore) -> Router {
-    playlist_router_with_sources(identity, store, SourceGatewayRegistry::empty())
+fn default_vault_for_store(store: &SqliteStore) -> CredentialVault {
+    if let Some(db_path) = store.db_path()
+        && let Some(parent) = db_path.parent()
+        && let Ok(vault) = CredentialVault::load_or_create_key_file(&parent.join("credential.key"))
+    {
+        return vault;
+    }
+    CredentialVault::ephemeral()
 }
 
-pub fn playlist_router_with_sources(
+pub fn playlist_router(identity: IdentityResolver, store: SqliteStore) -> Router {
+    playlist_router_with_options(identity, store, ServiceRuntimeOptions::default())
+}
+
+pub fn playlist_router_with_options(
     identity: IdentityResolver,
     store: SqliteStore,
-    sources: SourceGatewayRegistry,
+    options: ServiceRuntimeOptions,
 ) -> Router {
-    api_routes(IdentityMode::Bearer(Arc::new(identity)), store, sources)
+    let cors_origins = Arc::new(options.cors_origins.clone());
+    api_routes(IdentityMode::Bearer(Arc::new(identity)), store, options)
         .fallback(|| async { ServiceError::NotFound })
         .layer(middleware::from_fn(response_headers))
+        .layer(middleware::from_fn_with_state(cors_origins, cors_layer))
 }
 
 pub fn local_workbench_router(port: u16, dist: &Path, store: SqliteStore) -> Router {
-    local_workbench_router_with_sources(port, dist, store, SourceGatewayRegistry::empty())
+    local_workbench_router_with_options(port, dist, store, ServiceRuntimeOptions::default())
 }
 
-pub fn local_workbench_router_with_sources(
+pub fn local_workbench_router_with_options(
     port: u16,
     dist: &Path,
     store: SqliteStore,
-    sources: SourceGatewayRegistry,
+    options: ServiceRuntimeOptions,
 ) -> Router {
-    let api = api_routes(IdentityMode::Local, store, sources)
-        .layer(middleware::from_fn(response_headers));
+    let cors_origins = Arc::new(options.cors_origins.clone());
+    let api = api_routes(IdentityMode::Local, store, options)
+        .layer(middleware::from_fn(response_headers))
+        .layer(middleware::from_fn_with_state(cors_origins, cors_layer));
     static_files::attach_local_static_routes(api, port, dist)
 }
 
 fn api_routes(
     identity: IdentityMode,
     store: SqliteStore,
-    sources: SourceGatewayRegistry,
+    options: ServiceRuntimeOptions,
 ) -> Router {
+    let vault = options
+        .vault
+        .unwrap_or_else(|| default_vault_for_store(&store));
     let repository = Arc::new(store.clone());
     let state = AppState {
         identity,
         playlists: Arc::new(PlaylistService::new(repository.clone())),
         library: Arc::new(LibraryService::new(repository.clone())),
-        covers: Arc::new(CoverService::new(repository)),
-        sources,
+        covers: Arc::new(CoverService::new(repository.clone())),
+        accounts: Arc::new(AccountService::new(repository, vault, options.upstream)),
         store,
     };
     Router::new()
@@ -168,20 +195,117 @@ fn api_routes(
                 .fallback(|| async { ServiceError::MethodNotAllowed("GET, DELETE") }),
         )
         .route(
-            "/api/v1/sources",
-            get(sources::list_sources).fallback(|| async { ServiceError::MethodNotAllowed("GET") }),
+            "/api/v1/accounts",
+            get(accounts::list_accounts)
+                .post(accounts::create_account)
+                .fallback(|| async { ServiceError::MethodNotAllowed("GET, POST") }),
         )
         .route(
-            "/api/v1/sources/{source_id}/search",
-            post(sources::search_source)
+            "/api/v1/accounts/{account_id}",
+            patch(accounts::update_account)
+                .delete(accounts::delete_account)
+                .fallback(|| async { ServiceError::MethodNotAllowed("PATCH, DELETE") }),
+        )
+        .route(
+            "/api/v1/accounts/{account_id}/check",
+            post(accounts::check_account)
                 .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
         )
         .route(
-            "/api/v1/sources/{source_id}/resolve",
-            post(sources::resolve_source_media)
+            "/api/v1/accounts/{account_id}/qr/start",
+            post(accounts::start_qr_login)
                 .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/accounts/{account_id}/qr/poll",
+            post(accounts::poll_qr_login)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/accounts/{account_id}/qr/cancel",
+            post(accounts::cancel_qr_login)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/accounts/{account_id}/http",
+            post(accounts::proxy_account_http)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/media/grants",
+            post(media::create_media_grant)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/media/grants/{grant_id}",
+            delete(media::delete_media_grant)
+                .fallback(|| async { ServiceError::MethodNotAllowed("DELETE") }),
+        )
+        .route(
+            "/api/v1/media/{grant_id}",
+            get(media::serve_media_grant)
+                .fallback(|| async { ServiceError::MethodNotAllowed("GET") }),
         )
         .with_state(state)
+}
+
+fn is_allowed_cors_origin(origin: &str, configured: &[String]) -> bool {
+    matches!(
+        origin,
+        "http://tauri.localhost"
+            | "https://tauri.localhost"
+            | "tauri://localhost"
+            | "http://127.0.0.1:21420"
+            | "http://localhost:21420"
+    ) || configured.iter().any(|allowed| allowed == origin)
+}
+
+async fn cors_layer(
+    State(configured): State<Arc<Vec<String>>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let allowed_origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok())
+        .filter(|origin| is_allowed_cors_origin(origin, &configured))
+        .and_then(|origin| HeaderValue::from_str(origin).ok());
+
+    if request.method() == Method::OPTIONS {
+        let mut response = StatusCode::NO_CONTENT.into_response();
+        if let Some(origin) = allowed_origin {
+            apply_cors_headers(response.headers_mut(), origin);
+        }
+        return response;
+    }
+
+    let mut response = next.run(request).await;
+    if let Some(origin) = allowed_origin {
+        apply_cors_headers(response.headers_mut(), origin);
+    }
+    response
+}
+
+fn apply_cors_headers(headers: &mut axum::http::HeaderMap, origin: HeaderValue) {
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    headers.insert(header::VARY, HeaderValue::from_static("Origin"));
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, PUT, PATCH, DELETE, OPTIONS"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static(
+            "Authorization, Content-Type, If-Match, If-None-Match, Range, X-Any-Music-Client",
+        ),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        HeaderValue::from_static(
+            "ETag, Content-Length, Content-Range, Accept-Ranges, Content-Type",
+        ),
+    );
 }
 
 async fn response_headers(request: Request, next: Next) -> Response {
