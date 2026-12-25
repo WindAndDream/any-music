@@ -12,9 +12,15 @@ pub use jwt::IdentityResolver;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 pub(crate) enum Permission {
     #[serde(rename = "playlists:read")]
-    Read,
+    PlaylistsRead,
     #[serde(rename = "playlists:create")]
-    Create,
+    PlaylistsCreate,
+    #[serde(rename = "playlists:write")]
+    PlaylistsWrite,
+    #[serde(rename = "library:read")]
+    LibraryRead,
+    #[serde(rename = "library:write")]
+    LibraryWrite,
 }
 
 #[derive(Clone)]
@@ -34,12 +40,40 @@ impl Actor {
     pub(crate) fn local_installation() -> Self {
         Self {
             local_user_id: "web-local".into(),
-            permissions: vec![Permission::Read, Permission::Create],
+            permissions: vec![
+                Permission::PlaylistsRead,
+                Permission::PlaylistsCreate,
+                Permission::PlaylistsWrite,
+                Permission::LibraryRead,
+                Permission::LibraryWrite,
+            ],
         }
     }
 
     pub(crate) fn allows(&self, permission: Permission) -> bool {
         self.permissions.contains(&permission)
+    }
+
+    pub(crate) fn can_read_playlists(&self) -> bool {
+        self.allows(Permission::PlaylistsRead) || self.allows(Permission::LibraryRead)
+    }
+
+    pub(crate) fn can_create_playlists(&self) -> bool {
+        self.allows(Permission::PlaylistsCreate)
+            || self.allows(Permission::PlaylistsWrite)
+            || self.allows(Permission::LibraryWrite)
+    }
+
+    pub(crate) fn can_write_playlists(&self) -> bool {
+        self.allows(Permission::PlaylistsWrite) || self.allows(Permission::LibraryWrite)
+    }
+
+    pub(crate) fn can_read_library(&self) -> bool {
+        self.allows(Permission::LibraryRead)
+    }
+
+    pub(crate) fn can_write_library(&self) -> bool {
+        self.allows(Permission::LibraryWrite)
     }
 }
 

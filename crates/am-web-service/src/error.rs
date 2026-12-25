@@ -9,6 +9,7 @@ pub(crate) enum ServiceError {
     Unauthenticated,
     Forbidden,
     Invalid(&'static str),
+    Conflict(&'static str),
     NotFound,
     MethodNotAllowed(&'static str),
     Limit,
@@ -51,6 +52,9 @@ impl IntoResponse for ServiceError {
                 message,
                 "warning",
                 false,
+            ),
+            Self::Conflict(message) => (
+                409, "conflict", "AM-1003", "common", message, "warning", false,
             ),
             Self::NotFound => (
                 404,

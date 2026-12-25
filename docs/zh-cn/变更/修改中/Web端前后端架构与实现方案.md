@@ -14,14 +14,14 @@ status: in-progress
 
 - [x] **阶段 0**：已有实现低风险治理与护栏补齐（Web 边界检查、Tauri 同步存储异步化与锁收敛、错误头清理）
 - [x] **阶段 1**：`am-web-service` 分层重构、SQLite WAL 读写分离模型与 Schema v2 迁移引擎
-- [ ] **阶段 2**：完整资料库后端 API（歌单全生命周期、曲目与喜欢、播放历史、自定义配方、命名空间偏好）
+- [x] **阶段 2**：完整资料库后端 API（歌单全生命周期、曲目与喜欢、播放历史、自定义配方、命名空间偏好）
 - [ ] **阶段 3**：`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入（含一次性本地迁移导入）
 - [ ] **阶段 4**：Web 端媒体播放、封面资源与受控音乐源能力闭环
 - [ ] **阶段 5**：全链路回归、部署脚本校验与仓库全量门禁验收
 
-**当前状态**：阶段 1 已完成（`am-web-service` 拆分为 `config`/`auth`/`domain`/`repository`/`service`/`http` 分层架构、多线程 Tokio 运行时、SQLite WAL 读写分离池与进程排他锁 `<db>.lock`、带 `schema_migrations` 的 v1 → v2 无损迁移引擎、兼容 v1/v2 的离线体检与 `GET /api/v1/health`）。
+**当前状态**：阶段 2 已完成（向后兼容扩展 `Permission` 权限矩阵至 `playlists:read`/`playlists:create`/`playlists:write`/`library:read`/`library:write` 与 `--local` 全量本地权限；落地 `GET /api/v1/library` 及 `ETag`/`If-None-Match` 304、歌单全生命周期 `GET/PATCH/DELETE /api/v1/playlists/{id}` + `PUT /api/v1/playlists/order` + `PUT /api/v1/playlists/{id}/tracks` 乐观锁并发校验、`PUT/DELETE /api/v1/library/tracks/{trackId}` 与自定义配方 DAG/环路校验、原子 `POST /api/v1/library/import`、`PUT /api/v1/library/history/{trackId}` + `DELETE /api/v1/library/history` + `PATCH /api/v1/library/settings`、以及 `/api/v1/namespaces/{namespace}[/{key}]` 命名空间持久化与全套集成测试）。
 
-**下一步**：推进阶段 2（完整资料库 REST API 与权限矩阵）。
+**下一步**：推进阶段 3（`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入）。
 
 ---
 

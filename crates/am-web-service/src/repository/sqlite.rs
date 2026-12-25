@@ -1,5 +1,8 @@
+mod library_repo;
 pub(crate) mod migrations;
+mod namespace_repo;
 mod playlist_repo;
+mod user_repo;
 
 use std::{
     fs::{self, File, OpenOptions},

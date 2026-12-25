@@ -14,14 +14,14 @@ On `feature/web-fullstack`, evolve the Web platform (`apps/web` + `crates/am-web
 
 - [x] **Stage 0**: Low-risk existing-code hygiene and boundary guards (include `apps/web` in boundary checks, remove hardcoded `Allow` header, async Tauri product storage and lock hygiene)
 - [x] **Stage 1**: `am-web-service` layered refactor, SQLite WAL read/write concurrency model, and Schema v2 migration runner
-- [ ] **Stage 2**: Complete library REST API (playlist CRUD/order, tracks/favorites, playback history, custom recipes, scoped namespaces)
+- [x] **Stage 2**: Complete library REST API (playlist CRUD/order, tracks/favorites, playback history, custom recipes, scoped namespaces)
 - [ ] **Stage 3**: `apps/web` structure consolidation and unified Classic workbench server-authoritative integration (plus one-time local import)
 - [ ] **Stage 4**: Web media playback, controlled cover storage, and bounded source-gateway extension contract
 - [ ] **Stage 5**: End-to-end deployment smoke verification, module docs sync, and full repository quality gates
 
-**Current status**: Stage 1 completed (`am-web-service` split into `config`/`auth`/`domain`/`repository`/`service`/`http`, multi-threaded Tokio runtime, SQLite WAL read pool + single-writer mutex, exclusive `<db>.lock`, lossless v1 → v2 migration engine with `schema_migrations`, v1/v2 offline preflight, and `GET /api/v1/health`).
+**Current status**: Stage 2 completed (extended backward-compatible `Permission` matrix with `playlists:write`, `library:read`, `library:write` and full `--local` grants; implemented `GET /api/v1/library` with `ETag`/`If-None-Match` 304, full playlist lifecycle `GET/PATCH/DELETE /api/v1/playlists/{id}`, `PUT /api/v1/playlists/order`, `PUT /api/v1/playlists/{id}/tracks` with optimistic revision guards, `PUT/DELETE /api/v1/library/tracks/{trackId}` with custom-recipe DAG/cycle validation, atomic `POST /api/v1/library/import`, `PUT /api/v1/library/history/{trackId}` + `DELETE /api/v1/library/history` + `PATCH /api/v1/library/settings`, and `/api/v1/namespaces/{namespace}[/{key}]` with `AM-1003` conflict mapping and integration test coverage).
 
-**Next**: Execute Stage 2 (complete library REST API and permission matrix).
+**Next**: Execute Stage 3 (`apps/web` consolidation and unified Classic workbench server-authoritative integration).
 
 ---
 

@@ -1,7 +1,7 @@
 use axum::{
     body::to_bytes,
     extract::{FromRequest, FromRequestParts, Request},
-    http::{HeaderMap, header, request::Parts},
+    http::{HeaderMap, HeaderValue, header, request::Parts},
 };
 use serde::de::DeserializeOwned;
 use tokio::time::timeout;
@@ -45,6 +45,53 @@ where
             .map_err(|_| ServiceError::Invalid("输入内容无效。"))?;
         Ok(BoundedJson(parsed))
     }
+}
+
+pub(crate) fn library_etag(revision: i64) -> HeaderValue {
+    HeaderValue::from_str(&format!("\"lib-{revision}\""))
+        .expect("library revision ETag is valid ASCII")
+}
+
+pub(crate) fn revision_etag(revision: i64) -> HeaderValue {
+    HeaderValue::from_str(&format!("\"{revision}\"")).expect("numeric revision ETag is valid ASCII")
+}
+
+pub(crate) fn if_none_match_matches(headers: &HeaderMap, current_etag: &HeaderValue) -> bool {
+    let Ok(target) = current_etag.to_str() else {
+        return false;
+    };
+    let Some(raw) = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+    else {
+        return false;
+    };
+    raw.split(',').any(|candidate| {
+        let trimmed = candidate.trim();
+        trimmed == "*" || trimmed == target || trimmed.strip_prefix("W/") == Some(target)
+    })
+}
+
+pub(crate) fn parse_if_match_revision(headers: &HeaderMap) -> Result<Option<i64>, ServiceError> {
+    let Some(header_value) = headers.get(header::IF_MATCH) else {
+        return Ok(None);
+    };
+    let raw = header_value
+        .to_str()
+        .map_err(|_| ServiceError::Invalid("If-Match 版本头格式无效。"))?
+        .trim();
+    let stripped = raw
+        .strip_prefix("W/")
+        .unwrap_or(raw)
+        .trim_matches('"')
+        .trim();
+    let revision: i64 = stripped
+        .parse()
+        .map_err(|_| ServiceError::Invalid("If-Match 版本头格式无效。"))?;
+    if revision < 1 {
+        return Err(ServiceError::Invalid("If-Match 版本头格式无效。"));
+    }
+    Ok(Some(revision))
 }
 
 fn has_json_type(headers: &HeaderMap) -> bool {

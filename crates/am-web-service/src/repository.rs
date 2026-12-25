@@ -3,12 +3,31 @@ pub(crate) mod sqlite;
 
 use std::future::Future;
 
-use crate::domain::playlist::{PlaylistSummary, ValidatedNewPlaylist};
+use crate::domain::{
+    library::{
+        LibraryImportCounts, LibrarySettings, LibrarySnapshot, NamespaceEntry, NamespaceListResult,
+        PlaybackHistoryEntry, ValidatedHistoryUpsert, ValidatedLibraryImport,
+        ValidatedNamespacePut, ValidatedSettingsPatch,
+    },
+    playlist::{
+        PlaylistDetail, PlaylistSummary, ValidatedNewPlaylist, ValidatedPlaylistOrder,
+        ValidatedPlaylistPatch, ValidatedPlaylistTracks,
+    },
+    track::{
+        LibraryTrackRecord, LibraryUserProfile, PublishedCustomTrackAsset, ValidatedTrackUpsert,
+    },
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RepoError {
+    NotFound,
+    RevisionConflict,
     DuplicatePlaylistName,
-    PlaylistLimitExceeded,
+    LimitExceeded,
+    MissingTrackReference,
+    CircularCustomTrack,
+    TrackReferencedByCustomTrack,
+    InvalidCustomTrackBinding,
     UserRetired,
     Busy,
     ReadFailed,
@@ -21,10 +40,125 @@ pub(crate) trait PlaylistRepository: Send + Sync {
         owner_id: String,
     ) -> impl Future<Output = Result<Vec<PlaylistSummary>, RepoError>> + Send;
 
+    fn get_playlist(
+        &self,
+        owner_id: String,
+        playlist_id: String,
+    ) -> impl Future<Output = Result<PlaylistDetail, RepoError>> + Send;
+
     fn create_playlist(
         &self,
         owner_id: String,
         new_playlist: ValidatedNewPlaylist,
         max_playlists: i64,
     ) -> impl Future<Output = Result<PlaylistSummary, RepoError>> + Send;
+
+    fn update_playlist(
+        &self,
+        owner_id: String,
+        playlist_id: String,
+        patch: ValidatedPlaylistPatch,
+    ) -> impl Future<Output = Result<(PlaylistDetail, i64), RepoError>> + Send;
+
+    fn delete_playlist(
+        &self,
+        owner_id: String,
+        playlist_id: String,
+        expected_revision: Option<i64>,
+    ) -> impl Future<Output = Result<i64, RepoError>> + Send;
+
+    fn reorder_playlists(
+        &self,
+        owner_id: String,
+        order: ValidatedPlaylistOrder,
+    ) -> impl Future<Output = Result<(Vec<String>, i64), RepoError>> + Send;
+
+    fn replace_playlist_tracks(
+        &self,
+        owner_id: String,
+        playlist_id: String,
+        update: ValidatedPlaylistTracks,
+    ) -> impl Future<Output = Result<(PlaylistDetail, i64), RepoError>> + Send;
+}
+
+pub(crate) trait LibraryRepository: Send + Sync {
+    fn get_library_revision(
+        &self,
+        owner_id: String,
+    ) -> impl Future<Output = Result<i64, RepoError>> + Send;
+
+    fn get_library_snapshot(
+        &self,
+        owner_id: String,
+    ) -> impl Future<Output = Result<LibrarySnapshot, RepoError>> + Send;
+
+    fn upsert_track(
+        &self,
+        owner_id: String,
+        upsert: ValidatedTrackUpsert,
+        max_tracks: i64,
+    ) -> impl Future<
+        Output = Result<(LibraryTrackRecord, Option<PublishedCustomTrackAsset>, i64), RepoError>,
+    > + Send;
+
+    fn delete_track(
+        &self,
+        owner_id: String,
+        track_id: String,
+    ) -> impl Future<Output = Result<i64, RepoError>> + Send;
+
+    fn import_library(
+        &self,
+        owner_id: String,
+        import: ValidatedLibraryImport,
+        max_tracks: i64,
+        max_playlists: i64,
+    ) -> impl Future<Output = Result<(LibraryImportCounts, i64), RepoError>> + Send;
+
+    fn upsert_history(
+        &self,
+        owner_id: String,
+        entry: ValidatedHistoryUpsert,
+    ) -> impl Future<Output = Result<(PlaybackHistoryEntry, i64), RepoError>> + Send;
+
+    fn clear_history(
+        &self,
+        owner_id: String,
+    ) -> impl Future<Output = Result<(usize, i64), RepoError>> + Send;
+
+    fn update_settings(
+        &self,
+        owner_id: String,
+        patch: ValidatedSettingsPatch,
+    ) -> impl Future<Output = Result<(LibraryUserProfile, LibrarySettings, i64), RepoError>> + Send;
+}
+
+pub(crate) trait NamespaceRepository: Send + Sync {
+    fn list_namespace(
+        &self,
+        owner_id: String,
+        namespace: String,
+    ) -> impl Future<Output = Result<NamespaceListResult, RepoError>> + Send;
+
+    fn get_namespace_entry(
+        &self,
+        owner_id: String,
+        namespace: String,
+        key: String,
+    ) -> impl Future<Output = Result<NamespaceEntry, RepoError>> + Send;
+
+    fn put_namespace_entry(
+        &self,
+        owner_id: String,
+        put: ValidatedNamespacePut,
+        max_keys: i64,
+    ) -> impl Future<Output = Result<NamespaceEntry, RepoError>> + Send;
+
+    fn delete_namespace_entry(
+        &self,
+        owner_id: String,
+        namespace: String,
+        key: String,
+        expected_revision: Option<i64>,
+    ) -> impl Future<Output = Result<(), RepoError>> + Send;
 }

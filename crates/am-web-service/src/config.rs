@@ -11,6 +11,12 @@ pub(crate) const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const STORE_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const BODY_READ_TIMEOUT: Duration = Duration::from_secs(15);
 pub(crate) const PLAYLIST_BODY_LIMIT_BYTES: usize = 4096;
+pub(crate) const PLAYLIST_ORDER_BODY_LIMIT_BYTES: usize = 128 * 1024;
+pub(crate) const PLAYLIST_TRACKS_BODY_LIMIT_BYTES: usize = 256 * 1024;
+pub(crate) const TRACK_BODY_LIMIT_BYTES: usize = 64 * 1024;
+pub(crate) const HISTORY_BODY_LIMIT_BYTES: usize = 8 * 1024;
+pub(crate) const NAMESPACE_BODY_LIMIT_BYTES: usize = 256 * 1024;
+pub(crate) const LIBRARY_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 
 pub struct RemoteServerConfig {
     pub bind: IpAddr,
