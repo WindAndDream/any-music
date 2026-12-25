@@ -38,7 +38,12 @@ export function mountWebWorkbench(
     createWebSessionStore({
       runtimeMode: 'standalone',
     })
-  configureWebWorkbench({ storage: session.getActiveStorage() })
+  configureWebWorkbench({
+    storage: session.getActiveStorage(),
+    playlistCovers: session.getActivePlaylistCovers(),
+    hasExplicitPlaylistCovers: true,
+    extraMusicSources: session.getActiveServerSources(),
+  })
   const app = createApp(App, {
     session,
     autoOpenConnection: options.autoOpenConnection ?? false,

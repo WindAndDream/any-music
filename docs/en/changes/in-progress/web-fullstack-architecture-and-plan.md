@@ -16,12 +16,12 @@ On `feature/web-fullstack`, evolve the Web platform (`apps/web` + `crates/am-web
 - [x] **Stage 1**: `am-web-service` layered refactor, SQLite WAL read/write concurrency model, and Schema v2 migration runner
 - [x] **Stage 2**: Complete library REST API (playlist CRUD/order, tracks/favorites, playback history, custom recipes, scoped namespaces)
 - [x] **Stage 3**: `apps/web` structure consolidation and unified Classic workbench server-authoritative integration (plus one-time local import)
-- [ ] **Stage 4**: Web media playback, controlled cover storage, and bounded source-gateway extension contract
+- [x] **Stage 4**: Web media playback, controlled cover storage, and bounded source-gateway extension contract
 - [ ] **Stage 5**: End-to-end deployment smoke verification, module docs sync, and full repository quality gates
 
-**Current status**: Stage 3 completed (reorganized `apps/web/src/` into `app/`, `api/`, `platform/`, and `features/`; added `/api/v1/health`-based runtime mode detection for `standalone` / `local-service` / `remote-service`; implemented server-authoritative `server-storage-bridge.ts` with pre-mount hydration, serialized REST diffing with local-to-server playlist ID mapping and optimistic revision guards, and `AM-1003` conflict detection; implemented in-memory `session-store.ts` and embedded Classic `ServerConnectionPanel.vue` for Bearer token lifecycle, disconnect cancellation/cleanup, and explicit one-time import of existing `any-music:web:local-library:v1` browser data; pointed `--local` root `/` to unified `/index.html` while keeping `/remote.html` and `/local-playlists.html` as compatibility redirects/guides).
+**Current status**: Stage 4 completed (added Schema v3 `playlist_covers` table and forward v1→v2→v3 / v2→v3 migrations with preflight v1–v3 support in `crates/am-web-service`; implemented magic-byte-validated, owner-scoped cover REST endpoints `POST /api/v1/covers`, `GET/DELETE /api/v1/covers/{cover_id}`, and `POST /api/v1/covers/retain` with 512 KiB/cover and 8 MiB/owner budgets plus playlist-reference protection; added bounded read-only server source gateway contract `source_gateway.rs` and `/api/v1/sources*` endpoints defaulting to an empty registry; extended `apps/web/src/api/client.ts` with bounded binary upload/download and added `api/covers.ts`, `api/sources.ts`, server + standalone `PlaylistCoverCache` in `platform/playlist-cover-cache.ts`, and `features/music-sources/server-source-gateway.ts` wired into `WebSessionStore` and `configureWebWorkbench`; verified same-origin playback/seek/switch, server-stored custom recipe recompilation & export/cancel, server cover persistence/reload, and read-only source gateway budgets with automated Rust and Vitest suites).
 
-**Next**: Execute Stage 4 (Web media playback, controlled server cover storage, and bounded read-only source-gateway extension contract).
+**Next**: Execute Stage 5 (update `apps/web/scripts/check-https-deployment.mjs`, sync bilingual module docs & local `AGENTS.md`, run full root quality gates, and move the record to `acceptance/`).
 
 ---
 

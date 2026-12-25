@@ -31,7 +31,7 @@ function createMockWebBackend(options: MockWebBackendOptions) {
     const headers = new Headers(init?.headers)
 
     if (method === 'GET' && path === '/api/v1/health') {
-      return Response.json({ status: 'ok', mode: options.mode, schemaVersion: 2 })
+      return Response.json({ status: 'ok', mode: options.mode, schemaVersion: 3 })
     }
 
     const auth = headers.get('Authorization')
@@ -208,6 +208,14 @@ function createMockWebBackend(options: MockWebBackendOptions) {
         },
         libraryRevision: revision,
       })
+    }
+
+    if (method === 'GET' && path === '/api/v1/sources') {
+      return Response.json({ sources: [] })
+    }
+
+    if (method === 'POST' && path === '/api/v1/covers/retain') {
+      return Response.json({ removedCount: 0 })
     }
 
     throw new Error(`Unhandled mock backend call: ${method} ${path}`)

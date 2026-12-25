@@ -1,3 +1,4 @@
+import type { MusicSourcePlugin } from '@any-music/core'
 import {
   configureWorkbenchRuntime,
   createWorkbenchModuleDirectory,
@@ -12,11 +13,18 @@ import {
   webThemeComposition,
   webThemes,
 } from '../features/plugins/built-in-themes'
+import {
+  createWebStandalonePlaylistCoverCache,
+  type PlaylistCoverCache,
+} from './playlist-cover-cache'
 import { createSameOriginMediaHttp } from './same-origin-media-http'
 import { webStorage } from './web-storage'
 
 export interface ConfigureWebWorkbenchOptions {
   storage?: StableValueStorage
+  playlistCovers?: PlaylistCoverCache
+  hasExplicitPlaylistCovers?: boolean
+  extraMusicSources?: readonly MusicSourcePlugin[]
 }
 
 export function configureWebWorkbench(options: ConfigureWebWorkbenchOptions = {}): void {
@@ -24,11 +32,15 @@ export function configureWebWorkbench(options: ConfigureWebWorkbenchOptions = {}
     tone: new URL(testTrackAsset, document.baseURI),
     'high-tone': new URL(testHighToneAsset, document.baseURI),
   }
+  const playlistCovers = options.hasExplicitPlaylistCovers
+    ? options.playlistCovers
+    : (options.playlistCovers ?? createWebStandalonePlaylistCoverCache())
   configureWorkbenchRuntime({
     externalPlugins: 'none',
     storage: options.storage ?? webStorage,
+    playlistCovers,
     http: createSameOriginMediaHttp(Object.values(mediaUrls), location.origin),
-    builtInMusicSources: [createTestTrackSource(mediaUrls)],
+    builtInMusicSources: [createTestTrackSource(mediaUrls), ...(options.extraMusicSources ?? [])],
     configureProxy() {},
     openLogin() {},
     uiThemes: webThemes,

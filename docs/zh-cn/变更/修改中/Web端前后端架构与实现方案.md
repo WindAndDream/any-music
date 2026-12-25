@@ -16,12 +16,12 @@ status: in-progress
 - [x] **阶段 1**：`am-web-service` 分层重构、SQLite WAL 读写分离模型与 Schema v2 迁移引擎
 - [x] **阶段 2**：完整资料库后端 API（歌单全生命周期、曲目与喜欢、播放历史、自定义配方、命名空间偏好）
 - [x] **阶段 3**：`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入（含一次性本地迁移导入）
-- [ ] **阶段 4**：Web 端媒体播放、封面资源与受控音乐源能力闭环
+- [x] **阶段 4**：Web 端媒体播放、封面资源与受控音乐源能力闭环
 - [ ] **阶段 5**：全链路回归、部署脚本校验与仓库全量门禁验收
 
-**当前状态**：阶段 3 已完成（按 `app/`、`api/`、`platform/`、`features/` 重组 `apps/web/src/`；落地基于 `/api/v1/health` 的 `standalone` / `local-service` / `remote-service` 运行模式自动探测；实现服务端权威桥接 `server-storage-bridge.ts`，支持挂载前 Hydrate、带客户端→服务端歌单 ID 映射与乐观锁版本校验的串行 REST 差异提交及 `AM-1003` 冲突拦截；实现内存态 `session-store.ts` 与嵌入 Classic 设置的 `ServerConnectionPanel.vue`，支持 Bearer 令牌连接/断开中止与清理以及浏览器旧 `any-music:web:local-library:v1` 资料库一次性原子导入；将 `--local` 根路径 `/` 切换至统一 `/index.html`，保留 `/remote.html` 与 `/local-playlists.html` 兼容跳转引导页）。
+**当前状态**：阶段 4 已完成（在 `crates/am-web-service` 新增 Schema v3 `playlist_covers` 表与 v1→v2→v3 / v2→v3 无损前向迁移，离线 `--preflight` 同步兼容 v1–v3；落地基于魔数校验与归属隔离的受控封面接口 `POST /api/v1/covers`、`GET/DELETE /api/v1/covers/{cover_id}` 及 `POST /api/v1/covers/retain`，落实单张 512 KiB / 单用户 8 MiB 配额与已绑定歌单封面保护；新增受控只读服务端音乐源网关契约 `source_gateway.rs` 与 `/api/v1/sources*` 端点并默认空注册表；扩展 `apps/web/src/api/client.ts` 二进制读写并落地 `api/covers.ts`、`api/sources.ts`、服务端/纯静态 `PlaylistCoverCache` 适配器与只读音乐源适配器 `server-source-gateway.ts`，接入 `WebSessionStore` 与 `configureWebWorkbench`；完成同源曲目播放/切歌/Seek、服务端自定义配方编译与导出取消、歌单封面持久化重载与只读音乐源预算自动化测试）。
 
-**下一步**：推进阶段 4（Web 端媒体播放、受控服务端封面存储与受控只读音乐源网关扩展契约）。
+**下一步**：推进阶段 5（更新 `apps/web/scripts/check-https-deployment.mjs` 部署烟雾脚本、同步双语正式模块文档与本地 `AGENTS.md`、执行仓库全量门禁并移入验收目录）。
 
 ---
 

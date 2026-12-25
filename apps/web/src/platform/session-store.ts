@@ -1,24 +1,33 @@
 import { formatAppErrorMessage, toAppErrorState } from '@any-music/core'
-import type { AppErrorState } from '@any-music/core'
+import type { AppErrorState, MusicSourcePlugin } from '@any-music/core'
 import type { StableValueStorage } from '@any-music/music-workbench'
 import { computed, readonly, shallowRef } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 
-import { createWebApiClient } from '../api/client'
+import { createWebApiClient, type WebApiClient } from '../api/client'
 import { importLibrary, type LibraryImportCounts } from '../api/library'
 import type { WebRuntimeMode } from '../app/runtime-mode'
+import {
+  createHttpServerSourceGatewayPort,
+  createServerReadOnlySourcePlugin,
+} from '../features/music-sources/server-source-gateway'
 import {
   inspectImportableBrowserLibrary,
   type LocalLibraryImportCounts,
   type LocalLibraryImportInspection,
 } from './library-serialization'
+import {
+  createServerPlaylistCoverCache,
+  createWebStandalonePlaylistCoverCache,
+  type PlaylistCoverCache,
+} from './playlist-cover-cache'
+import { createServerStorageBridge, type ServerStorageBridge } from './server-storage-bridge'
+import { createEphemeralMemoryStorage, webStorage } from './web-storage'
 
 export type LocalLibraryImportSummary =
   | { status: 'absent' }
   | { status: 'blocked'; reason: string }
   | { status: 'ready'; counts: LocalLibraryImportCounts }
-import { createServerStorageBridge, type ServerStorageBridge } from './server-storage-bridge'
-import { createEphemeralMemoryStorage, webStorage } from './web-storage'
 
 export type WebConnectionStatus =
   | 'standalone'
@@ -49,6 +58,8 @@ export interface WebSessionStore {
   readonly localImport: ComputedRef<LocalLibraryImportSummary>
   readonly networkSummary: ComputedRef<string>
   getActiveStorage(): StableValueStorage
+  getActivePlaylistCovers(): PlaylistCoverCache | undefined
+  getActiveServerSources(): readonly MusicSourcePlugin[]
   connect(token?: string): Promise<boolean>
   disconnect(): void
   reloadFromServer(): Promise<boolean>
@@ -58,6 +69,22 @@ export interface WebSessionStore {
   dismissNotice(): void
   flushPendingWrites(): Promise<void>
   dispose(): void
+}
+
+async function discoverReadOnlyServerSources(
+  client: WebApiClient,
+  signal: AbortSignal,
+): Promise<readonly MusicSourcePlugin[]> {
+  try {
+    const gateway = createHttpServerSourceGatewayPort(client)
+    const descriptors = await gateway.listSources(signal)
+    return descriptors.map((descriptor) => createServerReadOnlySourcePlugin(descriptor, gateway))
+  } catch (cause) {
+    if (signal.aborted) throw cause
+    const errorState = toAppErrorState(cause, 'network-error')
+    if (errorState.code === 'not-authenticated') throw cause
+    return []
+  }
 }
 
 /**
@@ -92,6 +119,9 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
   let bridge: ServerStorageBridge | undefined
   let activeStorage: StableValueStorage =
     runtimeMode === 'standalone' ? webStorage : createEphemeralMemoryStorage()
+  let activePlaylistCovers: PlaylistCoverCache | undefined =
+    runtimeMode === 'standalone' ? createWebStandalonePlaylistCoverCache() : undefined
+  let activeServerSources: readonly MusicSourcePlugin[] = []
   let generation = 0
 
   const isConnected = computed(() => status.value === 'connected')
@@ -116,6 +146,11 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
     activeRequest = undefined
     bridge?.dispose()
     bridge = undefined
+    if (runtimeMode !== 'standalone') {
+      void activePlaylistCovers?.dispose()
+      activePlaylistCovers = undefined
+    }
+    activeServerSources = []
     pendingWrites.value = 0
   }
 
@@ -202,18 +237,25 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
 
     const controller = new AbortController()
     activeRequest = controller
-    const { nextBridge } = buildBridgeForGeneration(currentGen, trimmedToken)
+    const { client, nextBridge } = buildBridgeForGeneration(currentGen, trimmedToken)
+    const nextCovers = createServerPlaylistCoverCache(client)
 
     try {
-      const snapshot = await nextBridge.hydrate(controller.signal)
+      const [snapshot, discoveredSources] = await Promise.all([
+        nextBridge.hydrate(controller.signal),
+        discoverReadOnlyServerSources(client, controller.signal),
+      ])
       if (generation !== currentGen) {
         nextBridge.dispose()
+        void nextCovers.dispose()
         return false
       }
       activeRequest = undefined
       token = trimmedToken
       bridge = nextBridge
       activeStorage = nextBridge
+      activePlaylistCovers = nextCovers
+      activeServerSources = discoveredSources
       libraryRevision.value = snapshot.revision
       profileDisplayName.value = snapshot.profile.displayName
       status.value = 'connected'
@@ -222,6 +264,7 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
       return true
     } catch (cause) {
       nextBridge.dispose()
+      void nextCovers.dispose()
       if (generation !== currentGen) return false
       activeRequest = undefined
       const errorState = toAppErrorState(cause, 'network-error', '无法连接服务端。')
@@ -276,15 +319,23 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
       if (generation !== currentGen) return undefined
 
       // Re-hydrate authoritative server snapshot after atomic import.
-      const { nextBridge } = buildBridgeForGeneration(currentGen, currentToken)
-      const snapshot = await nextBridge.hydrate(controller.signal)
+      const { client: nextClient, nextBridge } = buildBridgeForGeneration(currentGen, currentToken)
+      const nextCovers = createServerPlaylistCoverCache(nextClient)
+      const [snapshot, discoveredSources] = await Promise.all([
+        nextBridge.hydrate(controller.signal),
+        discoverReadOnlyServerSources(nextClient, controller.signal),
+      ])
       if (generation !== currentGen) {
         nextBridge.dispose()
+        void nextCovers.dispose()
         return undefined
       }
       bridge?.dispose()
+      void activePlaylistCovers?.dispose()
       bridge = nextBridge
       activeStorage = nextBridge
+      activePlaylistCovers = nextCovers
+      activeServerSources = discoveredSources
       activeRequest = undefined
       libraryRevision.value = snapshot.revision
       profileDisplayName.value = snapshot.profile.displayName
@@ -325,6 +376,8 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
     localImport,
     networkSummary,
     getActiveStorage: () => activeStorage,
+    getActivePlaylistCovers: () => activePlaylistCovers,
+    getActiveServerSources: () => activeServerSources,
     connect,
     disconnect: () => disconnectInternal(),
     reloadFromServer,
@@ -342,6 +395,8 @@ export function createWebSessionStore(options: WebSessionStoreOptions): WebSessi
     dispose(): void {
       generation += 1
       teardownBridge()
+      void activePlaylistCovers?.dispose()
+      activePlaylistCovers = undefined
       token = undefined
     },
   }
