@@ -4,6 +4,7 @@ pub(crate) mod sqlite;
 use std::future::Future;
 
 use crate::domain::{
+    cover::{CoverMetadata, StoredCover, ValidatedCoverRetain, ValidatedCoverUpload},
     library::{
         LibraryImportCounts, LibrarySettings, LibrarySnapshot, NamespaceEntry, NamespaceListResult,
         PlaybackHistoryEntry, ValidatedHistoryUpsert, ValidatedLibraryImport,
@@ -161,4 +162,32 @@ pub(crate) trait NamespaceRepository: Send + Sync {
         key: String,
         expected_revision: Option<i64>,
     ) -> impl Future<Output = Result<(), RepoError>> + Send;
+}
+
+pub(crate) trait CoverRepository: Send + Sync {
+    fn put_cover(
+        &self,
+        owner_id: String,
+        upload: ValidatedCoverUpload,
+        max_covers: i64,
+        max_total_bytes: i64,
+    ) -> impl Future<Output = Result<CoverMetadata, RepoError>> + Send;
+
+    fn get_cover(
+        &self,
+        owner_id: String,
+        cover_id: String,
+    ) -> impl Future<Output = Result<StoredCover, RepoError>> + Send;
+
+    fn delete_cover(
+        &self,
+        owner_id: String,
+        cover_id: String,
+    ) -> impl Future<Output = Result<(), RepoError>> + Send;
+
+    fn retain_covers(
+        &self,
+        owner_id: String,
+        retain: ValidatedCoverRetain,
+    ) -> impl Future<Output = Result<usize, RepoError>> + Send;
 }

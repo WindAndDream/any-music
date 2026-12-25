@@ -47,6 +47,29 @@ where
     }
 }
 
+pub(crate) struct BoundedBytes<const MAX_BYTES: usize>(pub(crate) Vec<u8>);
+
+impl<S, const MAX_BYTES: usize> FromRequest<S> for BoundedBytes<MAX_BYTES>
+where
+    S: Send + Sync,
+{
+    type Rejection = ServiceError;
+
+    async fn from_request(request: Request, _state: &S) -> Result<Self, Self::Rejection> {
+        let bytes = timeout(
+            BODY_READ_TIMEOUT,
+            to_bytes(request.into_body(), MAX_BYTES.saturating_add(1)),
+        )
+        .await
+        .map_err(|_| ServiceError::Timeout)?
+        .map_err(|_| ServiceError::Limit)?;
+        if bytes.len() > MAX_BYTES {
+            return Err(ServiceError::Limit);
+        }
+        Ok(BoundedBytes(bytes.to_vec()))
+    }
+}
+
 pub(crate) fn library_etag(revision: i64) -> HeaderValue {
     HeaderValue::from_str(&format!("\"lib-{revision}\""))
         .expect("library revision ETag is valid ASCII")

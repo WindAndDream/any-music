@@ -1,7 +1,9 @@
+mod covers;
 mod extractors;
 mod health;
 mod library;
 mod playlists;
+mod sources;
 mod static_files;
 
 use std::{path::Path, sync::Arc};
@@ -19,7 +21,11 @@ use crate::{
     auth::{IdentityMode, IdentityResolver},
     error::ServiceError,
     repository::sqlite::SqliteStore,
-    service::{library_service::LibraryService, playlist_service::PlaylistService},
+    service::{
+        cover_service::CoverService, library_service::LibraryService,
+        playlist_service::PlaylistService,
+    },
+    source_gateway::SourceGatewayRegistry,
 };
 
 #[derive(Clone)]
@@ -27,26 +33,52 @@ pub(crate) struct AppState {
     pub(crate) identity: IdentityMode,
     pub(crate) playlists: Arc<PlaylistService<SqliteStore>>,
     pub(crate) library: Arc<LibraryService<SqliteStore>>,
+    pub(crate) covers: Arc<CoverService<SqliteStore>>,
+    pub(crate) sources: SourceGatewayRegistry,
     pub(crate) store: SqliteStore,
 }
 
 pub fn playlist_router(identity: IdentityResolver, store: SqliteStore) -> Router {
-    api_routes(IdentityMode::Bearer(Arc::new(identity)), store)
+    playlist_router_with_sources(identity, store, SourceGatewayRegistry::empty())
+}
+
+pub fn playlist_router_with_sources(
+    identity: IdentityResolver,
+    store: SqliteStore,
+    sources: SourceGatewayRegistry,
+) -> Router {
+    api_routes(IdentityMode::Bearer(Arc::new(identity)), store, sources)
         .fallback(|| async { ServiceError::NotFound })
         .layer(middleware::from_fn(response_headers))
 }
 
 pub fn local_workbench_router(port: u16, dist: &Path, store: SqliteStore) -> Router {
-    let api = api_routes(IdentityMode::Local, store).layer(middleware::from_fn(response_headers));
+    local_workbench_router_with_sources(port, dist, store, SourceGatewayRegistry::empty())
+}
+
+pub fn local_workbench_router_with_sources(
+    port: u16,
+    dist: &Path,
+    store: SqliteStore,
+    sources: SourceGatewayRegistry,
+) -> Router {
+    let api = api_routes(IdentityMode::Local, store, sources)
+        .layer(middleware::from_fn(response_headers));
     static_files::attach_local_static_routes(api, port, dist)
 }
 
-fn api_routes(identity: IdentityMode, store: SqliteStore) -> Router {
+fn api_routes(
+    identity: IdentityMode,
+    store: SqliteStore,
+    sources: SourceGatewayRegistry,
+) -> Router {
     let repository = Arc::new(store.clone());
     let state = AppState {
         identity,
         playlists: Arc::new(PlaylistService::new(repository.clone())),
-        library: Arc::new(LibraryService::new(repository)),
+        library: Arc::new(LibraryService::new(repository.clone())),
+        covers: Arc::new(CoverService::new(repository)),
+        sources,
         store,
     };
     Router::new()
@@ -118,6 +150,36 @@ fn api_routes(identity: IdentityMode, store: SqliteStore) -> Router {
                 .put(library::put_namespace_entry)
                 .delete(library::delete_namespace_entry)
                 .fallback(|| async { ServiceError::MethodNotAllowed("GET, PUT, DELETE") }),
+        )
+        .route(
+            "/api/v1/covers",
+            post(covers::upload_cover)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/covers/retain",
+            post(covers::retain_covers)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/covers/{cover_id}",
+            get(covers::get_cover)
+                .delete(covers::delete_cover)
+                .fallback(|| async { ServiceError::MethodNotAllowed("GET, DELETE") }),
+        )
+        .route(
+            "/api/v1/sources",
+            get(sources::list_sources).fallback(|| async { ServiceError::MethodNotAllowed("GET") }),
+        )
+        .route(
+            "/api/v1/sources/{source_id}/search",
+            post(sources::search_source)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
+        )
+        .route(
+            "/api/v1/sources/{source_id}/resolve",
+            post(sources::resolve_source_media)
+                .fallback(|| async { ServiceError::MethodNotAllowed("POST") }),
         )
         .with_state(state)
 }

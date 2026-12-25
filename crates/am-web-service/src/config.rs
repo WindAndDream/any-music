@@ -17,6 +17,9 @@ pub(crate) const TRACK_BODY_LIMIT_BYTES: usize = 64 * 1024;
 pub(crate) const HISTORY_BODY_LIMIT_BYTES: usize = 8 * 1024;
 pub(crate) const NAMESPACE_BODY_LIMIT_BYTES: usize = 256 * 1024;
 pub(crate) const LIBRARY_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const COVER_BODY_LIMIT_BYTES: usize = 512 * 1024;
+pub(crate) const COVER_RETAIN_BODY_LIMIT_BYTES: usize = 128 * 1024;
+pub(crate) const SOURCE_GATEWAY_BODY_LIMIT_BYTES: usize = 8 * 1024;
 
 pub struct RemoteServerConfig {
     pub bind: IpAddr,

@@ -1,3 +1,4 @@
+mod cover_repo;
 mod library_repo;
 pub(crate) mod migrations;
 mod namespace_repo;

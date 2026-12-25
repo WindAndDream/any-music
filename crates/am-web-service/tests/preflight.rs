@@ -124,13 +124,13 @@ fn preflight_neither_creates_missing_files_nor_changes_empty_or_owned_data() {
     assert!(!has_sqlite_sidecars(&path));
     let empty = preflight(&path);
     assert_eq!(empty["status"], "empty");
-    assert_eq!(empty["schemaVersion"], 2);
+    assert_eq!(empty["schemaVersion"], 3);
     assert_eq!(empty["counts"]["playlists"], 0);
 
     add_v2_summary(&path, "web-local", "PLAYLIST-A", 0, "TITLE-A");
     let checked = preflight(&path);
     assert_eq!(checked["status"], "checked");
-    assert_eq!(checked["schemaVersion"], 2);
+    assert_eq!(checked["schemaVersion"], 3);
     assert_eq!(
         checked["counts"],
         json!({ "playlists": 1, "installationOwned": 1, "unassigned": 0, "otherOwner": 0 })
@@ -166,7 +166,7 @@ fn preflight_distinguishes_missing_assignment_from_conflicting_owners_in_v1_and_
     add_v2_summary(&v2_path, "OWNER-B", "PLAYLIST-C", 0, "TITLE-A");
     let report = preflight(&v2_path);
     assert_eq!(report["status"], "blocked");
-    assert_eq!(report["schemaVersion"], 2);
+    assert_eq!(report["schemaVersion"], 3);
     assert_eq!(report["issues"]["owner-conflict"], 1);
     assert_eq!(
         report["counts"],
@@ -185,12 +185,12 @@ fn preflight_blocks_corrupt_structures_unknown_versions_and_journal_sidecars() {
     initialize_v2(&path);
     {
         let db = Connection::open(&path).unwrap();
-        db.pragma_update(None, "user_version", 3).unwrap();
+        db.pragma_update(None, "user_version", 4).unwrap();
     }
     assert_eq!(preflight(&path)["issues"]["unsupported-schema"], 1);
     {
         let db = Connection::open(&path).unwrap();
-        db.pragma_update(None, "user_version", 2).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
     }
 
     let journal = directory.path().join("fixture.sqlite3-journal");
@@ -223,5 +223,5 @@ fn preflight_reads_a_closed_wal_database_without_creating_sidecars() {
     assert!(!has_sqlite_sidecars(&path));
     let report = preflight(&path);
     assert_eq!(report["status"], "checked");
-    assert_eq!(report["schemaVersion"], 2);
+    assert_eq!(report["schemaVersion"], 3);
 }
