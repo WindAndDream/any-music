@@ -62,6 +62,28 @@ onMounted(() => {
 function drawer(id: string) {
   return c.workspace.drawers.value.find((entry) => entry.id === id)
 }
+function sourceRequiresSession(pluginId: string | undefined): boolean {
+  if (!pluginId) return false
+  const plugin = c.registry.getPlugin(pluginId)
+  return plugin ? plugin.descriptor.capabilities.session : true
+}
+function showSourceIdentity(sourceId: string): boolean {
+  if (props.accountSwitching?.includes(sourceId) || props.accountMissing?.includes(sourceId)) {
+    return true
+  }
+  if (!sourceRequiresSession(sourceId)) return false
+  return c.session.session.value.status !== 'not-required'
+}
+function showRequestAccount(drawerId: string | undefined): boolean {
+  if (!drawerId) return false
+  const entry = drawer(drawerId)
+  if (!entry || !sourceRequiresSession(entry.pluginId)) return false
+  return c.session.getKnownSession(entry.pluginId)?.status !== 'not-required'
+}
+const hasSourceIdentity = computed(() =>
+  showSourceIdentity(c.registry.activePlugin.value.descriptor.id),
+)
+const hasRequestAccount = computed(() => showRequestAccount(c.displayedCatalogDrawer.value?.id))
 </script>
 
 <template>
@@ -135,8 +157,9 @@ function drawer(id: string) {
         :tracks="c.library.records.value.map(({ track }) => ({ id: track.id, title: track.title }))"
       />
     </template>
-    <template #source-identity="{ sourceId }">
+    <template v-if="hasSourceIdentity" #source-identity="{ sourceId }">
       <SessionBadge
+        v-if="showSourceIdentity(sourceId)"
         :session="c.session.session.value"
         :refreshing="c.session.isRefreshing.value"
         :account-label="props.accountSelectionLabels?.[sourceId]"
@@ -148,8 +171,9 @@ function drawer(id: string) {
         @refresh="c.session.refresh"
       />
     </template>
-    <template #request-account="{ drawerId }"
+    <template v-if="hasRequestAccount" #request-account="{ drawerId }"
       ><CatalogRequestAccount
+        v-if="showRequestAccount(drawerId)"
         :account="drawer(drawerId)?.account"
         :loading="drawer(drawerId)?.isLoading"
     /></template>

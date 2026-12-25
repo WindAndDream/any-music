@@ -294,7 +294,11 @@ function SettingsView() {
         name="request-account"
         :drawer-id="features.catalog.state.activeDrawerId"
       />
-      <slot v-else name="source-identity" :source-id="features.catalog.state.sourceId" />
+      <slot
+        v-else-if="!features.catalog.state.activeDrawerId && $slots['source-identity']"
+        name="source-identity"
+        :source-id="features.catalog.state.sourceId"
+      />
     </template>
   </ClassicShell>
 </template>

@@ -152,7 +152,6 @@ export function useMusicSourceWorkbench(workbenchOptions: UseMusicSourceWorkbenc
       const known = session.getKnownSession(pluginId)
       if (known?.status === 'signed-in') return { name: known.user.name }
       if (known?.status === 'signed-out') return { name: '访客' }
-      if (known?.status === 'not-required') return { name: '无需登录' }
       return undefined
     },
     onAuthenticationExpired: (pluginId, error) => {

@@ -368,7 +368,11 @@ function finishView(element: Element): void {
     </div>
     <ClassicPageOverlays :modal-open="modalOpen">
       <template #source>
-        <slot v-if="mobileLayout && drawer" name="request-account" :drawer-id="drawer.id" />
+        <slot
+          v-if="mobileLayout && drawer && $slots['request-account']"
+          name="request-account"
+          :drawer-id="drawer.id"
+        />
         <MusicSourcePickerButton
           v-else
           :source-name="drawer?.pluginName ?? source?.name ?? '暂无可用音乐源'"
