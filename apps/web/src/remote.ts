@@ -1,9 +1,10 @@
 import { createApp } from 'vue'
 
-import RemotePlaylists from './features/remote-playlists/RemotePlaylists.vue'
+import { resolveLegacyEntryTarget } from './features/server-connection/legacy-redirect'
+import LegacyEntryGuide from './features/server-connection/LegacyEntryGuide.vue'
 
 import './styles/remote.css'
 
-const local = location.hostname === '127.0.0.1' && location.pathname === '/local-playlists.html'
-if (local) document.title = '本机 SQLite 歌单 · Any Music'
-createApp(RemotePlaylists, { local }).mount('#app')
+const target = resolveLegacyEntryTarget(location)
+document.title = target.isLocal ? '本机 SQLite 工作台 · Any Music' : '远程服务端连接 · Any Music'
+createApp(LegacyEntryGuide, { target }).mount('#app')

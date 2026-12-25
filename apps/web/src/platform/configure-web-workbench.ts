@@ -1,6 +1,7 @@
 import {
   configureWorkbenchRuntime,
   createWorkbenchModuleDirectory,
+  type StableValueStorage,
 } from '@any-music/music-workbench'
 
 import testHighToneAsset from '../assets/test-high-tone.wav?url'
@@ -14,14 +15,18 @@ import {
 import { createSameOriginMediaHttp } from './same-origin-media-http'
 import { webStorage } from './web-storage'
 
-export function configureWebWorkbench(): void {
+export interface ConfigureWebWorkbenchOptions {
+  storage?: StableValueStorage
+}
+
+export function configureWebWorkbench(options: ConfigureWebWorkbenchOptions = {}): void {
   const mediaUrls = {
     tone: new URL(testTrackAsset, document.baseURI),
     'high-tone': new URL(testHighToneAsset, document.baseURI),
   }
   configureWorkbenchRuntime({
     externalPlugins: 'none',
-    storage: webStorage,
+    storage: options.storage ?? webStorage,
     http: createSameOriginMediaHttp(Object.values(mediaUrls), location.origin),
     builtInMusicSources: [createTestTrackSource(mediaUrls)],
     configureProxy() {},

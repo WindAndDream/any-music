@@ -16,15 +16,13 @@ pub(crate) fn attach_local_static_routes(api_router: Router, port: u16, dist: &P
     let authority = HeaderValue::from_str(&format!("127.0.0.1:{port}"))
         .expect("the loopback socket is a valid Host header");
     api_router
-        .route(
-            "/",
-            get(|| async { Redirect::temporary("/local-playlists.html") }),
-        )
+        .route("/", get(|| async { Redirect::temporary("/index.html") }))
+        .route_service("/index.html", ServeFile::new(dist.join("index.html")))
         .route_service(
             "/local-playlists.html",
             ServeFile::new(dist.join("remote.html")),
         )
-        .route_service("/index.html", ServeFile::new(dist.join("index.html")))
+        .route_service("/remote.html", ServeFile::new(dist.join("remote.html")))
         .nest_service(
             "/assets",
             ServeDir::new(dist.join("assets")).append_index_html_on_directories(false),

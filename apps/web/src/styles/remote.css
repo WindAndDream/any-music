@@ -6,56 +6,35 @@ body {
   color-scheme: light dark;
 }
 
-.remote-playlists {
+.legacy-guide {
   display: grid;
-  gap: 1.25rem;
-  max-inline-size: 38rem;
-  margin: 2rem auto;
-  padding-inline: 1rem;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
 
-  h1,
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
+.legacy-guide__card {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 34rem;
+  padding: 1.5rem;
+  border: 1px solid GrayText;
+  border-radius: 0.75rem;
+}
 
-  header,
-  form,
-  label {
-    display: grid;
-    gap: 0.5rem;
-  }
+.legacy-guide__card h1,
+.legacy-guide__card p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 
-  form,
-  ul {
-    padding: 1rem;
-    margin: 0;
-    border: 1px solid GrayText;
-    border-radius: 0.75rem;
-  }
-
-  ul {
-    list-style: none;
-  }
-
-  li + li {
-    margin-block-start: 0.75rem;
-  }
-
-  li {
-    overflow-wrap: anywhere;
-  }
-
-  input,
-  textarea,
-  button {
-    padding: 0.45rem 0.65rem;
-    font: inherit;
-    border: 1px solid GrayText;
-    border-radius: 0.35rem;
-  }
-
-  button {
-    justify-self: start;
-  }
+.legacy-guide__link {
+  justify-self: start;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  color: inherit;
+  text-decoration: none;
 }

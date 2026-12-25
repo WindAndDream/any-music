@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { App } from 'vue'
 
-import { mountWebWorkbench } from '../src/mount-web-workbench'
+import { mountWebWorkbench } from '../src/app/mount-workbench'
 
 const playlistName = 'Web 测试歌单'
 const trackTitle = '同源测试曲目'
@@ -57,6 +57,18 @@ async function enter(selector: string, value: string) {
   await nextTick()
 }
 
+function collectShadowText(root: ParentNode): string {
+  const texts: string[] = []
+  const walk = (node: ParentNode) => {
+    if (node.textContent) texts.push(node.textContent)
+    for (const el of node.querySelectorAll('*')) {
+      if (el.shadowRoot) walk(el.shadowRoot)
+    }
+  }
+  walk(root)
+  return texts.join('\n')
+}
+
 async function mount() {
   app = mountWebWorkbench(target)
   await waitForElement('[data-am-ui-theme="default"]')
@@ -109,8 +121,11 @@ it('plays the same-origin track through Classic and restores its playlist after 
       return Promise.resolve()
     })
   await mount()
+  expect(collectShadowText(target)).not.toContain('无需登录')
   await createPlaylist()
   await discoverTrack()
+  expect(collectShadowText(target)).not.toContain('加载后显示账号')
+  expect(collectShadowText(target)).not.toContain('无需登录')
   await waitForElement('[data-am-focus-key="track:web-test:audio:high-tone:play"]')
   await click(`[data-am-focus-key="track:${trackId}:play"]`)
   const audio = target.querySelector('audio')!

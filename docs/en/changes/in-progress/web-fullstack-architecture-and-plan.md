@@ -15,13 +15,13 @@ On `feature/web-fullstack`, evolve the Web platform (`apps/web` + `crates/am-web
 - [x] **Stage 0**: Low-risk existing-code hygiene and boundary guards (include `apps/web` in boundary checks, remove hardcoded `Allow` header, async Tauri product storage and lock hygiene)
 - [x] **Stage 1**: `am-web-service` layered refactor, SQLite WAL read/write concurrency model, and Schema v2 migration runner
 - [x] **Stage 2**: Complete library REST API (playlist CRUD/order, tracks/favorites, playback history, custom recipes, scoped namespaces)
-- [ ] **Stage 3**: `apps/web` structure consolidation and unified Classic workbench server-authoritative integration (plus one-time local import)
+- [x] **Stage 3**: `apps/web` structure consolidation and unified Classic workbench server-authoritative integration (plus one-time local import)
 - [ ] **Stage 4**: Web media playback, controlled cover storage, and bounded source-gateway extension contract
 - [ ] **Stage 5**: End-to-end deployment smoke verification, module docs sync, and full repository quality gates
 
-**Current status**: Stage 2 completed (extended backward-compatible `Permission` matrix with `playlists:write`, `library:read`, `library:write` and full `--local` grants; implemented `GET /api/v1/library` with `ETag`/`If-None-Match` 304, full playlist lifecycle `GET/PATCH/DELETE /api/v1/playlists/{id}`, `PUT /api/v1/playlists/order`, `PUT /api/v1/playlists/{id}/tracks` with optimistic revision guards, `PUT/DELETE /api/v1/library/tracks/{trackId}` with custom-recipe DAG/cycle validation, atomic `POST /api/v1/library/import`, `PUT /api/v1/library/history/{trackId}` + `DELETE /api/v1/library/history` + `PATCH /api/v1/library/settings`, and `/api/v1/namespaces/{namespace}[/{key}]` with `AM-1003` conflict mapping and integration test coverage).
+**Current status**: Stage 3 completed (reorganized `apps/web/src/` into `app/`, `api/`, `platform/`, and `features/`; added `/api/v1/health`-based runtime mode detection for `standalone` / `local-service` / `remote-service`; implemented server-authoritative `server-storage-bridge.ts` with pre-mount hydration, serialized REST diffing with local-to-server playlist ID mapping and optimistic revision guards, and `AM-1003` conflict detection; implemented in-memory `session-store.ts` and embedded Classic `ServerConnectionPanel.vue` for Bearer token lifecycle, disconnect cancellation/cleanup, and explicit one-time import of existing `any-music:web:local-library:v1` browser data; pointed `--local` root `/` to unified `/index.html` while keeping `/remote.html` and `/local-playlists.html` as compatibility redirects/guides).
 
-**Next**: Execute Stage 3 (`apps/web` consolidation and unified Classic workbench server-authoritative integration).
+**Next**: Execute Stage 4 (Web media playback, controlled server cover storage, and bounded read-only source-gateway extension contract).
 
 ---
 

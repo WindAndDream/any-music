@@ -15,13 +15,13 @@ status: in-progress
 - [x] **阶段 0**：已有实现低风险治理与护栏补齐（Web 边界检查、Tauri 同步存储异步化与锁收敛、错误头清理）
 - [x] **阶段 1**：`am-web-service` 分层重构、SQLite WAL 读写分离模型与 Schema v2 迁移引擎
 - [x] **阶段 2**：完整资料库后端 API（歌单全生命周期、曲目与喜欢、播放历史、自定义配方、命名空间偏好）
-- [ ] **阶段 3**：`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入（含一次性本地迁移导入）
+- [x] **阶段 3**：`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入（含一次性本地迁移导入）
 - [ ] **阶段 4**：Web 端媒体播放、封面资源与受控音乐源能力闭环
 - [ ] **阶段 5**：全链路回归、部署脚本校验与仓库全量门禁验收
 
-**当前状态**：阶段 2 已完成（向后兼容扩展 `Permission` 权限矩阵至 `playlists:read`/`playlists:create`/`playlists:write`/`library:read`/`library:write` 与 `--local` 全量本地权限；落地 `GET /api/v1/library` 及 `ETag`/`If-None-Match` 304、歌单全生命周期 `GET/PATCH/DELETE /api/v1/playlists/{id}` + `PUT /api/v1/playlists/order` + `PUT /api/v1/playlists/{id}/tracks` 乐观锁并发校验、`PUT/DELETE /api/v1/library/tracks/{trackId}` 与自定义配方 DAG/环路校验、原子 `POST /api/v1/library/import`、`PUT /api/v1/library/history/{trackId}` + `DELETE /api/v1/library/history` + `PATCH /api/v1/library/settings`、以及 `/api/v1/namespaces/{namespace}[/{key}]` 命名空间持久化与全套集成测试）。
+**当前状态**：阶段 3 已完成（按 `app/`、`api/`、`platform/`、`features/` 重组 `apps/web/src/`；落地基于 `/api/v1/health` 的 `standalone` / `local-service` / `remote-service` 运行模式自动探测；实现服务端权威桥接 `server-storage-bridge.ts`，支持挂载前 Hydrate、带客户端→服务端歌单 ID 映射与乐观锁版本校验的串行 REST 差异提交及 `AM-1003` 冲突拦截；实现内存态 `session-store.ts` 与嵌入 Classic 设置的 `ServerConnectionPanel.vue`，支持 Bearer 令牌连接/断开中止与清理以及浏览器旧 `any-music:web:local-library:v1` 资料库一次性原子导入；将 `--local` 根路径 `/` 切换至统一 `/index.html`，保留 `/remote.html` 与 `/local-playlists.html` 兼容跳转引导页）。
 
-**下一步**：推进阶段 3（`apps/web` 前端架构收敛与统一 Classic 工作台服务端接入）。
+**下一步**：推进阶段 4（Web 端媒体播放、受控服务端封面存储与受控只读音乐源网关扩展契约）。
 
 ---
 

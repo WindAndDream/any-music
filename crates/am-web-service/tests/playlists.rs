@@ -133,14 +133,26 @@ async fn loopback_workbench_persists_playlists_and_requires_same_origin() {
     let database = directory.path().join("playlists.sqlite3");
     let dist = directory.path().join("dist");
     std::fs::create_dir(&dist).unwrap();
-    std::fs::write(dist.join("remote.html"), "Local playlist page").unwrap();
+    std::fs::write(dist.join("index.html"), "Unified Classic workbench").unwrap();
+    std::fs::write(dist.join("remote.html"), "Legacy redirect page").unwrap();
     let service = TestService::start_local(&database, &dist).await;
     let origin = service.url.trim_end_matches("/api/v1/playlists");
 
     let page = service.client.get(origin).send().await.unwrap();
     assert_eq!(page.status(), StatusCode::OK);
     assert_eq!(page.headers()["x-frame-options"], "DENY");
-    assert_eq!(page.text().await.unwrap(), "Local playlist page");
+    assert_eq!(page.text().await.unwrap(), "Unified Classic workbench");
+
+    for legacy in ["/local-playlists.html", "/remote.html"] {
+        let guide = service
+            .client
+            .get(format!("{origin}{legacy}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(guide.status(), StatusCode::OK);
+        assert_eq!(guide.text().await.unwrap(), "Legacy redirect page");
+    }
 
     let create = |service: &TestService| {
         service
