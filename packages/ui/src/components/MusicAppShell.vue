@@ -431,7 +431,8 @@ defineSlots<{
   grid-area: content;
   min-inline-size: 0;
   min-block-size: 0;
-  overflow: auto;
+  /* Never spawn a transient horizontal scrollbar while inner cards/controls animate across the rail edge. */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scroll-padding-block-end: var(--am-space-6);
@@ -468,6 +469,8 @@ defineSlots<{
     --am-shell-control-end-from: 0px;
     --am-shell-control-start-play: am-shell-control-expand;
     --am-shell-control-end-play: none;
+    --am-shell-center-from: calc(-0.5 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-center-play: am-shell-center-expand;
     inline-size: calc(100cqi - var(--am-size-sidebar-collapsed));
     justify-self: end;
     box-sizing: border-box;
@@ -487,6 +490,8 @@ defineSlots<{
     --am-shell-control-end-from: var(--am-shell-rail-travel, var(--am-shell-rail-delta));
     --am-shell-control-start-play: none;
     --am-shell-control-end-play: am-shell-control-expand;
+    --am-shell-center-from: calc(0.5 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-center-play: am-shell-center-expand;
     justify-self: start;
     padding-inline-start: 0;
     padding-inline-end: var(--am-shell-expand-inset-end);
@@ -503,6 +508,8 @@ defineSlots<{
     --am-shell-control-end-from: 0px;
     --am-shell-control-start-play: am-shell-control-collapse;
     --am-shell-control-end-play: none;
+    --am-shell-center-from: calc(0.5 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-center-play: am-shell-center-collapse;
     padding-inline: 0;
   }
 
@@ -515,6 +522,8 @@ defineSlots<{
     --am-shell-control-end-from: calc(-1 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
     --am-shell-control-start-play: none;
     --am-shell-control-end-play: am-shell-control-collapse;
+    --am-shell-center-from: calc(-0.5 * var(--am-shell-rail-travel, var(--am-shell-rail-delta)));
+    --am-shell-center-play: am-shell-center-collapse;
   }
 }
 

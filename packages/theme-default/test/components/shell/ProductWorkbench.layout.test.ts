@@ -43,6 +43,7 @@ const queueRowStyles = compileSfcStyles('music-sources/QueueTrackRow')
 const downloadRowStyles = compileSfcStyles('downloads/DownloadTrackRow')
 const historyContentStyles = compileSfcStyles('library/ClassicHistoryContent')
 const downloadCollectionStyles = compileSfcStyles('downloads/DownloadCollectionContent')
+const downloadsPageStyles = compileSfcStyles('downloads/ClassicDownloads')
 const playlistTileStyles = compileSfcStyles('library/ClassicPlaylistTile')
 const playlistOverviewStyles = compileSfcStyles('library/ClassicPlaylistOverview')
 const queueViewStyles = compileSfcStyles('music-sources/QueueViewControls')
@@ -594,6 +595,21 @@ describe('Classic shell and current page layout integration', () => {
     expect(readLayout(shellStyles, [railMotion], 1384).overflow).toBe('clip')
     const railDelta =
       /^calc\(\s*var\(--am-size-sidebar-expanded\) - var\(--am-size-sidebar-collapsed\)\s*\)$/
+    expect(readLayout(shellStyles, [content], 1384).overflow).toBe('hidden auto')
+    expect(readLayout(sharedStyles, ['.classic-plugins__filters'], 1384)).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
+    expect(
+      readLayout(downloadCollectionStyles, ['.download-collection__tabs'], 1384),
+    ).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
+    expect(readLayout(catalogListHeaderStyles, ['.catalog-drawers__states'], 1384)).toMatchObject({
+      'justify-self': 'start',
+      'max-inline-size': '100%',
+    })
     expect(readLayout(shellStyles, [content, expandingContent], 1384)).toMatchObject({
       'inline-size': 'calc(100cqi - var(--am-size-sidebar-collapsed))',
       'justify-self': 'end',
@@ -603,6 +619,7 @@ describe('Classic shell and current page layout integration', () => {
       '--am-shell-surface-origin': 'calc(100% - 2px) 50%',
       '--am-shell-control-start-play': 'am-shell-control-expand',
       '--am-shell-control-end-play': 'none',
+      '--am-shell-center-play': 'am-shell-center-expand',
       'padding-inline-start': 'var(--am-shell-expand-inset-start)',
     })
     expect(
@@ -629,6 +646,7 @@ describe('Classic shell and current page layout integration', () => {
       '--am-shell-collapse-align': '-100%',
       '--am-shell-control-start-play': 'am-shell-control-collapse',
       '--am-shell-control-end-play': 'none',
+      '--am-shell-center-play': 'am-shell-center-collapse',
       'padding-inline': '0',
     })
     expect(collapsingLayout['will-change']).toBeUndefined()
@@ -678,9 +696,34 @@ describe('Classic shell and current page layout integration', () => {
     expect(readLayout(sharedStyles, [collapseAfter], 1384)).toMatchObject({
       background: 'var(--am-color-background)',
       'inset-inline-start': 'var(--am-shell-collapse-edge, 0%)',
+      'inline-size': 'calc(var(--am-catalog-page-padding) + var(--am-shell-rail-delta) + 4px)',
       animation:
         'am-shell-collapse-gutter var(--am-shell-rail-duration, var(--am-motion-normal)) var(--am-ease-emphasized) forwards',
     })
+    const toolbarExpandBefore =
+      '.music-app-shell.music-app-shell--sidebar-transition:not(.music-app-shell--sidebar-collapsed) > .music-app-shell__content :is(.listen-queue__view:not(.listen-queue__view--detail) .queue-view-controls, .download-collection__toolbar, .catalog-drawers__state-toolbar, .classic-plugins__toolbar, .tag-management__actions, .playlist-overview__actions, .queue-platform-heading, .playlist-track-heading, .catalog-page--tracks > .catalog-page__sticky-header)::before'
+    expect(readLayout(sharedStyles, [toolbarExpandBefore], 1384)).toMatchObject({
+      'inline-size': 'calc(var(--am-shell-rail-travel, var(--am-shell-rail-delta)) + 2px)',
+      'transform-origin': 'var(--am-shell-surface-origin, calc(100% - 2px) 50%)',
+    })
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition > .music-app-shell__content :is(.catalog-page__collapse-handle, .list__message)',
+        ],
+        1384,
+      )['animation-name'],
+    ).toBe('var(--am-shell-center-play, none)')
+    expect(
+      readLayout(
+        sharedStyles,
+        [
+          '.music-app-shell.music-app-shell--sidebar-transition > .music-app-shell__content :is(.queue-view-controls__actions, .download-collection__display, .catalog-drawers__title-actions, .classic-plugins__import, .tag-management__create, .tag-management__criteria > button, .playlist-overview__actions > button, .catalog-page__actions, .catalog-page__context-summary)',
+        ],
+        1384,
+      )['animation-name'],
+    ).toBe('var(--am-shell-control-end-play, none)')
     expect(
       readLayout(
         sharedStyles,
@@ -691,6 +734,18 @@ describe('Classic shell and current page layout integration', () => {
       )['padding-inline'],
     ).toBe(
       'calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-start, 0px)) calc(var(--am-catalog-page-padding) + var(--am-shell-expand-inset-end, 0px))',
+    )
+    expect(readLayout(sharedStyles, ['.catalog-page'], 1280)['--am-catalog-page-padding']).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
+    )
+    expect(readLayout(sharedStyles, ['.listen-queue'], 1280)['--am-queue-padding']).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
+    )
+    expect(
+      readLayout(downloadsPageStyles, ['.download-collection'], 1280)['--am-catalog-page-padding'],
+    ).toBe('clamp(var(--am-space-4), 2.2vw, var(--am-space-7))')
+    expect(readLayout(sharedStyles, ['.product-view'], 1280).padding).toBe(
+      'clamp(var(--am-space-4), 2.2vw, var(--am-space-7))',
     )
     expect(readLayout(sharedStyles, [expandBefore], 768).background).toBeUndefined()
     expect(readLayout(sharedStyles, [expandBefore], 1384, 1384, true).background).toBeUndefined()
@@ -722,6 +777,7 @@ describe('Classic shell and current page layout integration', () => {
         .container,
     ).toBe('none')
     expect(readLayout(sharedStyles, ['.classic-plugin-card'], 1384).contain).toBe('layout style')
+    expect(readLayout(sharedStyles, ['.tag-management__tag'], 1384).contain).toBe('layout style')
   })
 
   it.each([

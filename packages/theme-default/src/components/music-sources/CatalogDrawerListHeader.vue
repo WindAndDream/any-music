@@ -173,6 +173,8 @@ const stateOrder: readonly CatalogDrawerStateFilter[] = [
 }
 .catalog-drawers__states {
   --am-operator-actions-background: var(--am-color-surface-subtle);
+  justify-self: start;
+  max-inline-size: 100%;
   min-inline-size: 0;
 }
 .catalog-drawers__states :deep(.catalog-operator-actions__content) {
