@@ -1,10 +1,16 @@
+mod auth;
+pub mod config;
+mod domain;
 mod error;
 mod http;
-mod identity;
-mod playlists;
-mod preflight;
+mod repository;
+mod service;
 
+pub use auth::IdentityResolver;
 pub use http::{local_workbench_router, playlist_router};
-pub use identity::IdentityResolver;
-pub use playlists::PlaylistStore;
-pub use preflight::{LocalPlaylistPreflight, inspect_local_playlists};
+pub use repository::{
+    preflight::{LocalPlaylistPreflight, inspect_local_playlists},
+    sqlite::SqliteStore,
+};
+
+pub type PlaylistStore = SqliteStore;

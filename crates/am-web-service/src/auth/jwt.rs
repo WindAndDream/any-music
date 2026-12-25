@@ -5,15 +5,10 @@ use serde::Deserialize;
 use url::Url;
 use uuid::Uuid;
 
-use crate::error::ServiceError;
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-pub(crate) enum Permission {
-    #[serde(rename = "playlists:read")]
-    Read,
-    #[serde(rename = "playlists:create")]
-    Create,
-}
+use crate::{
+    auth::{Actor, Permission},
+    error::ServiceError,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,25 +16,6 @@ struct Binding {
     subject: String,
     local_user_id: String,
     permissions: Vec<Permission>,
-}
-
-#[derive(Clone)]
-pub(crate) struct Actor {
-    pub(crate) local_user_id: String,
-    permissions: Vec<Permission>,
-}
-
-impl Actor {
-    pub(crate) fn local_installation() -> Self {
-        Self {
-            local_user_id: "web-local".into(),
-            permissions: vec![Permission::Read, Permission::Create],
-        }
-    }
-
-    pub(crate) fn allows(&self, permission: Permission) -> bool {
-        self.permissions.contains(&permission)
-    }
 }
 
 #[derive(Deserialize)]
@@ -105,10 +81,7 @@ impl IdentityResolver {
             }
             bindings.insert(
                 binding.subject,
-                Actor {
-                    local_user_id: binding.local_user_id,
-                    permissions: binding.permissions,
-                },
+                Actor::new(binding.local_user_id, binding.permissions),
             );
         }
 

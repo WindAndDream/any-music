@@ -40,11 +40,29 @@ fn preflight(path: &Path) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
-fn initialize(path: &Path) {
+fn initialize_v2(path: &Path) {
     drop(PlaylistStore::open(path).unwrap());
 }
 
-fn insert_summary(db: &Connection, owner: &str, id: &str) {
+fn initialize_v1(path: &Path) {
+    let db = Connection::open(path).unwrap();
+    db.execute_batch(
+        "CREATE TABLE playlists (
+            sequence INTEGER PRIMARY KEY,
+            owner TEXT NOT NULL,
+            id TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            description TEXT,
+            created_at_ms INTEGER NOT NULL
+        ) STRICT;
+        CREATE INDEX playlists_owner ON playlists (owner, sequence);
+        PRAGMA application_id = 0x414d5750;
+        PRAGMA user_version = 1;",
+    )
+    .unwrap();
+}
+
+fn insert_v1_summary(db: &Connection, owner: &str, id: &str) {
     db.execute(
         "INSERT INTO playlists (owner, id, name, description, created_at_ms)
              VALUES (?1, ?2, 'TITLE-A', 'DESCRIPTION-A', 123)",
@@ -53,8 +71,45 @@ fn insert_summary(db: &Connection, owner: &str, id: &str) {
     .unwrap();
 }
 
-fn add_summary(path: &Path, owner: &str, id: &str) {
-    insert_summary(&Connection::open(path).unwrap(), owner, id);
+fn add_v1_summary(path: &Path, owner: &str, id: &str) {
+    insert_v1_summary(&Connection::open(path).unwrap(), owner, id);
+}
+
+fn insert_v2_summary(db: &Connection, owner: &str, id: &str, sort_order: i64, name: &str) {
+    db.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    db.execute(
+        "INSERT INTO users (id, display_name, library_revision, history_limit, created_at_ms, updated_at_ms)
+         VALUES (?1, '', 1, 500, 123, 123)
+         ON CONFLICT (id) DO NOTHING",
+        [owner],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO playlists (
+            owner_id, id, sort_order, name, name_normalized,
+            description, cover_ref, revision, created_at_ms, updated_at_ms
+         ) VALUES (?1, ?2, ?3, ?4, ?5, 'DESCRIPTION-A', NULL, 1, 123, 123)",
+        params![owner, id, sort_order, name, name.to_lowercase()],
+    )
+    .unwrap();
+}
+
+fn add_v2_summary(path: &Path, owner: &str, id: &str, sort_order: i64, name: &str) {
+    insert_v2_summary(
+        &Connection::open(path).unwrap(),
+        owner,
+        id,
+        sort_order,
+        name,
+    );
+}
+
+fn has_sqlite_sidecars(path: &Path) -> bool {
+    ["-journal", "-wal", "-shm"].iter().any(|suffix| {
+        let mut sidecar = path.as_os_str().to_owned();
+        sidecar.push(suffix);
+        Path::new(&sidecar).exists()
+    })
 }
 
 #[test]
@@ -65,14 +120,17 @@ fn preflight_neither_creates_missing_files_nor_changes_empty_or_owned_data() {
     assert_eq!(absent["source"], "sqlite-playlists");
     assert_eq!(absent["status"], "absent");
 
-    initialize(&path);
+    initialize_v2(&path);
+    assert!(!has_sqlite_sidecars(&path));
     let empty = preflight(&path);
     assert_eq!(empty["status"], "empty");
+    assert_eq!(empty["schemaVersion"], 2);
     assert_eq!(empty["counts"]["playlists"], 0);
 
-    add_summary(&path, "web-local", "PLAYLIST-A");
+    add_v2_summary(&path, "web-local", "PLAYLIST-A", 0, "TITLE-A");
     let checked = preflight(&path);
     assert_eq!(checked["status"], "checked");
+    assert_eq!(checked["schemaVersion"], 2);
     assert_eq!(
         checked["counts"],
         json!({ "playlists": 1, "installationOwned": 1, "unassigned": 0, "otherOwner": 0 })
@@ -80,24 +138,39 @@ fn preflight_neither_creates_missing_files_nor_changes_empty_or_owned_data() {
 }
 
 #[test]
-fn preflight_distinguishes_missing_assignment_from_conflicting_owners() {
+fn preflight_distinguishes_missing_assignment_from_conflicting_owners_in_v1_and_v2() {
     let directory = tempdir().unwrap();
-    let path = directory.path().join("fixture.sqlite3");
-    initialize(&path);
-    add_summary(&path, " \t", "PLAYLIST-A");
+    let v1_path = directory.path().join("fixture-v1.sqlite3");
+    initialize_v1(&v1_path);
+    add_v1_summary(&v1_path, " \t", "PLAYLIST-A");
 
-    let report = preflight(&path);
+    let report = preflight(&v1_path);
     assert_eq!(report["status"], "needs-confirmation");
+    assert_eq!(report["schemaVersion"], 1);
     assert_eq!(report["issues"]["owner-unassigned"], 1);
 
-    add_summary(&path, "web-local", "PLAYLIST-B");
-    add_summary(&path, "OWNER-B", "PLAYLIST-C");
-    let report = preflight(&path);
+    add_v1_summary(&v1_path, "web-local", "PLAYLIST-B");
+    add_v1_summary(&v1_path, "OWNER-B", "PLAYLIST-C");
+    let report = preflight(&v1_path);
     assert_eq!(report["status"], "blocked");
+    assert_eq!(report["schemaVersion"], 1);
     assert_eq!(report["issues"]["owner-conflict"], 1);
     assert_eq!(
         report["counts"],
         json!({ "playlists": 3, "installationOwned": 1, "unassigned": 1, "otherOwner": 1 })
+    );
+
+    let v2_path = directory.path().join("fixture-v2.sqlite3");
+    initialize_v2(&v2_path);
+    add_v2_summary(&v2_path, "web-local", "PLAYLIST-B", 0, "TITLE-A");
+    add_v2_summary(&v2_path, "OWNER-B", "PLAYLIST-C", 0, "TITLE-A");
+    let report = preflight(&v2_path);
+    assert_eq!(report["status"], "blocked");
+    assert_eq!(report["schemaVersion"], 2);
+    assert_eq!(report["issues"]["owner-conflict"], 1);
+    assert_eq!(
+        report["counts"],
+        json!({ "playlists": 2, "installationOwned": 1, "unassigned": 0, "otherOwner": 1 })
     );
 }
 
@@ -109,18 +182,26 @@ fn preflight_blocks_corrupt_structures_unknown_versions_and_journal_sidecars() {
     assert_eq!(preflight(&path)["issues"]["invalid-structure"], 1);
     fs::remove_file(&path).unwrap();
 
-    initialize(&path);
-    let db = Connection::open(&path).unwrap();
-    db.pragma_update(None, "user_version", 2).unwrap();
+    initialize_v2(&path);
+    {
+        let db = Connection::open(&path).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
+    }
     assert_eq!(preflight(&path)["issues"]["unsupported-schema"], 1);
-    db.pragma_update(None, "user_version", 1).unwrap();
+    {
+        let db = Connection::open(&path).unwrap();
+        db.pragma_update(None, "user_version", 2).unwrap();
+    }
 
     let journal = directory.path().join("fixture.sqlite3-journal");
     fs::write(&journal, b"synthetic journal").unwrap();
     assert_eq!(preflight(&path)["issues"]["unsettled-database"], 1);
     fs::remove_file(&journal).unwrap();
 
-    db.execute_batch("DROP TABLE playlists;").unwrap();
+    {
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("DROP TABLE playlists;").unwrap();
+    }
     assert_eq!(preflight(&path)["issues"]["invalid-structure"], 1);
 }
 
@@ -128,7 +209,7 @@ fn preflight_blocks_corrupt_structures_unknown_versions_and_journal_sidecars() {
 fn preflight_reads_a_closed_wal_database_without_creating_sidecars() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("fixture.sqlite3");
-    initialize(&path);
+    initialize_v2(&path);
     {
         let db = Connection::open(&path).unwrap();
         assert_eq!(
@@ -136,9 +217,11 @@ fn preflight_reads_a_closed_wal_database_without_creating_sidecars() {
                 .unwrap(),
             "wal"
         );
-        insert_summary(&db, "web-local", "PLAYLIST-A");
+        insert_v2_summary(&db, "web-local", "PLAYLIST-A", 0, "TITLE-A");
         assert_eq!(preflight(&path)["issues"]["unsettled-database"], 1);
     }
-    assert_eq!(snapshot(directory.path()).len(), 1);
-    assert_eq!(preflight(&path)["status"], "checked");
+    assert!(!has_sqlite_sidecars(&path));
+    let report = preflight(&path);
+    assert_eq!(report["status"], "checked");
+    assert_eq!(report["schemaVersion"], 2);
 }

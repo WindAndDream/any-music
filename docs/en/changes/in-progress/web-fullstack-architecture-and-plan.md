@@ -13,15 +13,15 @@ On `feature/web-fullstack`, evolve the Web platform (`apps/web` + `crates/am-web
 ## Stage Overview
 
 - [x] **Stage 0**: Low-risk existing-code hygiene and boundary guards (include `apps/web` in boundary checks, remove hardcoded `Allow` header, async Tauri product storage and lock hygiene)
-- [ ] **Stage 1**: `am-web-service` layered refactor, SQLite WAL read/write concurrency model, and Schema v2 migration runner
+- [x] **Stage 1**: `am-web-service` layered refactor, SQLite WAL read/write concurrency model, and Schema v2 migration runner
 - [ ] **Stage 2**: Complete library REST API (playlist CRUD/order, tracks/favorites, playback history, custom recipes, scoped namespaces)
 - [ ] **Stage 3**: `apps/web` structure consolidation and unified Classic workbench server-authoritative integration (plus one-time local import)
 - [ ] **Stage 4**: Web media playback, controlled cover storage, and bounded source-gateway extension contract
 - [ ] **Stage 5**: End-to-end deployment smoke verification, module docs sync, and full repository quality gates
 
-**Current status**: Stage 0 completed (`apps/web` boundary checks, dynamic `Allow` header, async Tauri product storage & lock hygiene).
+**Current status**: Stage 1 completed (`am-web-service` split into `config`/`auth`/`domain`/`repository`/`service`/`http`, multi-threaded Tokio runtime, SQLite WAL read pool + single-writer mutex, exclusive `<db>.lock`, lossless v1 → v2 migration engine with `schema_migrations`, v1/v2 offline preflight, and `GET /api/v1/health`).
 
-**Next**: Execute Stage 1 (`am-web-service` layered refactor, SQLite WAL read/write split, and Schema v2 migration engine).
+**Next**: Execute Stage 2 (complete library REST API and permission matrix).
 
 ---
 
