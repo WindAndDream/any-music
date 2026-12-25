@@ -37,6 +37,7 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 
 ### 2026-12
 
+- [Web full-stack architecture](2026/12/web-fullstack-architecture.md) · Unified server-authoritative Classic workbench (`standalone` / `local-service` / `remote-service`), layered `am-web-service` with SQLite WAL and Schema v3 migrations, controlled covers, read-only source gateway, HTTPS deployment smoke check, and live browser acceptance.
 - [Web service store lock timeout](2026/12/web-service-store-lock-timeout.md) · Raised `am-web-service` store mutex wait and SQLite `busy_timeout` from 250 ms to 5 s with a deterministic >250 ms write-stall contention regression test.
 - [Grid and sidebar performance](2026/12/grid-performance.md) · Sparse O(K log K) row geometry, native border-box ResizeObserver direct measurement, synchronized breakpoint CSS reads and matched GM/Tauri BEFORE/AFTER remeasurement.
 - [Release 0.2.0](2026/12/release-0-2-0.md) · Published `v0.2.0` release closed on user decision as superseded by `v0.2.1` installed-runtime acceptance.

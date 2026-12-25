@@ -1,6 +1,6 @@
 # Rust workspace modules
 
-- `am-web-service` owns the independently deployable Rust backend for `apps/web`. It keeps HTTP identity, scoped playlist operations and service SQLite separate from Tauri. Follow its local guide.
+- `am-web-service` owns the independently deployable Rust backend for `apps/web`. It keeps HTTP identity, scoped library/playlist/cover/read-only source operations and service SQLite WAL storage separate from Tauri. Follow its local guide.
 
 - Follow the root guide and the [Rust backend rules](../docs/en/modules/tauri/backend-engineering.md). The plugin crates are native, framework-independent libraries with no Tauri, accounts or credentials. Protocol/policy/runtime have no concrete IO/global clock; package validates owned bytes; net owns anonymous HTTP/TLS. Apply each crate's local guide and dependency closure separately.
 - `am-plugin-protocol` consumes the SDK's versioned Schema/registry and raw corpus. Regenerate serde DTOs and field checks with `pnpm generate:protocol`; never edit generated Rust or create another Schema authority.
