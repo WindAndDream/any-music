@@ -36,7 +36,8 @@ export function attachGeneratedShadowStyles(shadowRoot: ShadowRoot): () => void 
         !id.includes('/packages/ui/') &&
         !id.includes('/packages/theme-default/') &&
         !id.includes('/packages/plugin-tag-management/') &&
-        !id.includes('/packages/music-workbench/')
+        !id.includes('/packages/music-workbench/') &&
+        !id.includes('/packages/service-client/')
       ) {
         continue
       }

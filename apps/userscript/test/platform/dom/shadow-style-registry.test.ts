@@ -86,6 +86,10 @@ describe('attachGeneratedShadowStyles', () => {
     environment.sources.push(
       createStyle('/workspace/apps/userscript/src/App.vue?vue&type=style', '.app{display:grid}'),
       createStyle('/workspace/packages/ui/src/PlayerControlPager.vue?vue&type=style', '.pager{}'),
+      createStyle(
+        '/workspace/packages/service-client/src/components/BackendAccountSettingsOverlay.vue?vue&type=style',
+        '.qr-login{display:grid}',
+      ),
       createStyle(playerStyleId, playerCss),
       createStyle('/workspace/apps/tauri/src/App.vue?vue&type=style', '.desktop{}'),
       createStyle('/host/style.css', '.host{}'),
@@ -96,9 +100,10 @@ describe('attachGeneratedShadowStyles', () => {
     expect(environment.styles.map((style) => style.textContent)).toEqual([
       '.app{display:grid}',
       '.pager{}',
+      '.qr-login{display:grid}',
       playerCss,
     ])
-    expect(environment.styles[2]?.dataset.amDevelopmentStyle).toBe(
+    expect(environment.styles[3]?.dataset.amDevelopmentStyle).toBe(
       playerStyleId.replaceAll('\\', '/'),
     )
     expect(environment.observe).toHaveBeenCalledWith(environment.head, {

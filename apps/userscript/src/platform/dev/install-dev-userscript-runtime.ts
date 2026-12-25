@@ -31,12 +31,6 @@ interface DevGmRequestDetails {
 }
 
 interface DevUserscriptWindow extends Window {
-  GM_cookie?: {
-    list: (
-      details: { url?: string },
-      callback: (cookies: readonly unknown[], error?: Error) => void,
-    ) => void
-  }
   GM_getValue?: <T>(key: string, fallback?: T) => T
   GM_setValue?: (key: string, value: unknown) => void
   GM_deleteValue?: (key: string) => void
@@ -44,19 +38,13 @@ interface DevUserscriptWindow extends Window {
     getValue?: <T>(key: string, fallback?: T) => Promise<T | undefined>
     setValue?: (key: string, value: unknown) => Promise<void>
     deleteValue?: (key: string) => Promise<void>
-    listValues?: () => Promise<string[]>
-    getTab?: () => Promise<Record<string, unknown>>
-    saveTab?: (tab: Record<string, unknown>) => Promise<void>
-    getTabs?: () => Promise<Record<string, Record<string, unknown>>>
   }
   GM_xmlhttpRequest?: (details: DevGmRequestDetails) => { abort: () => void }
-  unsafeWindow?: Window
 }
 
 const runtime = window as DevUserscriptWindow
 const storagePrefix = 'any-music:dev-preview:gm:'
 
-runtime.unsafeWindow ??= window
 runtime.GM_getValue ??= <T>(key: string, fallback?: T): T => {
   try {
     const stored = localStorage.getItem(`${storagePrefix}${key}`)
@@ -69,37 +57,10 @@ runtime.GM_setValue ??= (key, value) => {
   localStorage.setItem(`${storagePrefix}${key}`, JSON.stringify(value))
 }
 runtime.GM_deleteValue ??= (key) => localStorage.removeItem(`${storagePrefix}${key}`)
-// Preview-only tab inventory. pagehide removes live registrations; abandoned
-// registrations fail closed rather than expiring an owner by a timer.
-const tabPrefix = `${storagePrefix}tab:`
-const tabId = sessionStorage.getItem(`${tabPrefix}id`) ?? crypto.randomUUID()
-sessionStorage.setItem(`${tabPrefix}id`, tabId)
-const tabKey = `${tabPrefix}${tabId}`
 runtime.GM ??= {}
 runtime.GM.getValue ??= async <T>(key: string, fallback?: T) => runtime.GM_getValue!(key, fallback)
 runtime.GM.setValue ??= async (key, value) => runtime.GM_setValue!(key, value)
 runtime.GM.deleteValue ??= async (key) => runtime.GM_deleteValue!(key)
-runtime.GM.listValues ??= async () =>
-  Object.keys(localStorage)
-    .filter((key) => key.startsWith(storagePrefix) && !key.startsWith(tabPrefix))
-    .map((key) => key.slice(storagePrefix.length))
-runtime.GM.getTab ??= async () => JSON.parse(localStorage.getItem(tabKey) ?? '{}')
-runtime.GM.saveTab ??= async (tab) => {
-  localStorage.setItem(tabKey, JSON.stringify(tab))
-}
-runtime.GM.getTabs ??= async () => {
-  const tabs: Record<string, Record<string, unknown>> = {}
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index)!
-    if (key.startsWith(tabPrefix)) tabs[key] = JSON.parse(localStorage.getItem(key)!)
-  }
-  return tabs
-}
-window.addEventListener('pagehide', () => localStorage.removeItem(tabKey))
-runtime.GM_cookie ??= {
-  // 浏览器预览不能读取目标站 Cookie；返回空集合可覆盖未登录和恢复动作的 UI。
-  list: (_details, callback) => callback([]),
-}
 runtime.GM_xmlhttpRequest ??= createFetchBackedGmRequest
 
 function createFetchBackedGmRequest(details: DevGmRequestDetails): { abort: () => void } {

@@ -1,60 +1,98 @@
-import { GM, GM_openInTab } from '$'
+import { GM_getValue, GM_setValue } from '$'
 import { configureWorkbenchRuntime } from '@any-music/music-workbench'
-import { createPlaylistCoverCache } from '@any-music/music-workbench/storage'
+import {
+  createBackendMediaHttpClient,
+  createBackendMusicSources,
+  createBackendSessionStore,
+  LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
+  type BackendConfigStorage,
+  type BackendSessionStore,
+} from '@any-music/service-client'
 
-import { builtInMusicSources } from '../features/music-sources/built-in-music-sources'
 import { builtInThemes, protectedStyles } from '../features/plugins/built-in-themes'
 import {
-  builtInWorkbenchModules,
   builtInFeatureModules,
-  loadTagManagement,
   builtInUiThemes,
+  builtInWorkbenchModules,
+  loadTagManagement,
 } from '../features/plugins/built-in-workbench-modules'
-import { gmHttpClient, gmHttpTransport, configureGmHttpCache } from './http/gm-http-client'
-import { configureGmHttpProxy } from './http/gm-proxy'
-import { createGmProductStorage } from './product-storage'
-import { createGmResourceCacheRuntime } from './resource-cache'
+import { createGmServiceTransport } from './http/gm-service-transport'
 
-/** Retain the existing product namespace and the host browser's single account. */
-export async function configureUserscriptWorkbench(): Promise<() => Promise<void>> {
-  const storage = await createGmProductStorage()
-  try {
-    const cache = createGmResourceCacheRuntime(gmHttpTransport, configureGmHttpCache)
-    storage.onDispose(cache.dispose)
-    const playlistCovers = createPlaylistCoverCache({
-      read: () => GM.getValue('any-music:userscript:playlist-covers:v1'),
-      write: (value) => GM.setValue('any-music:userscript:playlist-covers:v1', value),
-    })
-    storage.onDispose(playlistCovers.dispose)
-    configureWorkbenchRuntime({
-      playlistCovers,
-      resourceCache: cache.port,
-      resolveArtwork: cache.resolveArtwork,
-      themes: builtInThemes,
-      protectedStyles,
-      externalPlugins: 'none',
-      loadTagManagement,
-      uiThemes: builtInUiThemes,
-      modules: {
-        runtime: 'userscript',
-        form: 'desktop',
-        directory: builtInWorkbenchModules,
-        features: builtInFeatureModules,
-      },
-      storage,
-      sidebarCollapsePreference: storage.sidebarCollapsePreference,
-      http: gmHttpClient,
-      builtInMusicSources,
-      configureProxy: configureGmHttpProxy,
-      openLogin: (url) => {
-        GM_openInTab(url, { active: true, insert: true })
-      },
-      canHide: true,
-    })
-  } catch (error) {
-    configureGmHttpCache()
-    await storage.dispose().catch(() => {})
-    throw error
+const DEFAULT_BACKEND_URL = 'http://127.0.0.1:8787'
+const BACKEND_CONFIG_KEY = 'any-music:userscript:backend-config:v1'
+const LEGACY_LIBRARY_KEY = `any-music:userscript:${LOCAL_MUSIC_LIBRARY_STORAGE_KEY}`
+
+function createGmConfigStorage(): BackendConfigStorage {
+  return {
+    read() {
+      try {
+        const raw = GM_getValue<unknown>(BACKEND_CONFIG_KEY)
+        if (raw && typeof raw === 'object' && 'serverUrl' in raw) {
+          const record = raw as { serverUrl?: unknown; token?: unknown }
+          if (typeof record.serverUrl === 'string' && record.serverUrl.trim()) {
+            return {
+              serverUrl: record.serverUrl.trim(),
+              ...(typeof record.token === 'string' && record.token.trim()
+                ? { token: record.token.trim() }
+                : {}),
+            }
+          }
+        }
+      } catch {
+        /* ignore malformed GM backend config */
+      }
+      return undefined
+    },
+    write(config) {
+      try {
+        GM_setValue(BACKEND_CONFIG_KEY, {
+          serverUrl: config.serverUrl,
+          ...(config.token ? { token: config.token } : {}),
+        })
+      } catch {
+        /* ignore GM storage write failure */
+      }
+    },
   }
-  return storage.dispose
+}
+
+export function createUserscriptBackendSession(onSessionChanged?: () => void): BackendSessionStore {
+  return createBackendSessionStore({
+    defaultServerUrl: DEFAULT_BACKEND_URL,
+    allowServerUrlEdit: true,
+    persistToken: true,
+    transport: createGmServiceTransport(),
+    configStorage: createGmConfigStorage(),
+    selectionStorageKey: 'any-music:userscript:selected-accounts:v1',
+    readImportableLocalLibrary: () => GM_getValue<unknown>(LEGACY_LIBRARY_KEY),
+    onSessionChanged,
+  })
+}
+
+export function configureUserscriptWorkbench(session: BackendSessionStore): void {
+  configureWorkbenchRuntime({
+    playlistCovers: session.getActivePlaylistCovers(),
+    themes: builtInThemes,
+    protectedStyles,
+    externalPlugins: 'none',
+    loadTagManagement,
+    uiThemes: builtInUiThemes,
+    modules: {
+      runtime: 'userscript',
+      form: 'desktop',
+      directory: builtInWorkbenchModules,
+      features: builtInFeatureModules,
+    },
+    storage: session.getActiveStorage(),
+    http: createBackendMediaHttpClient(() => session.getApiClient()),
+    builtInMusicSources: createBackendMusicSources(session.accountRuntime),
+    subscribeSourceInvalidation: session.accountRuntime.subscribeSourceInvalidation,
+    configureProxy() {},
+    openLogin(_, platformId) {
+      window.dispatchEvent(
+        new CustomEvent('any-music:open-backend-account-login', { detail: platformId }),
+      )
+    },
+    canHide: true,
+  })
 }
