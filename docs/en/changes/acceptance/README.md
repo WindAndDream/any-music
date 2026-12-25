@@ -13,6 +13,8 @@ Check the applicable real-world scenarios for each implemented scope. Store acce
 
 | Scope                                                                        | Next check                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Fix Web Bilibili search](2026/12/fix-web-bilibili-search.md)                | Live Web Discover search check for Bilibili and NetEase against `am-web-service`    |
+| [Unified Rust backend](2026/12/unified-rust-backend.md)                      | Live Web, Tampermonkey, and Tauri desktop verification against local/HTTPS backend  |
 | [Release 0.3.2](2026/12/release-0-3-2.md)                                    | Candidate build matrix and maintainer and tester acceptance                         |
 | [Release 0.3.1](2026/12/release-0-3-1.md)                                    | Candidate build matrix and maintainer and tester acceptance                         |
 | [Release 0.3.0](2026/12/release-0-3-0.md)                                    | Candidate build matrix and maintainer and tester acceptance                         |

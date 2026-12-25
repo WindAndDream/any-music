@@ -9,12 +9,12 @@ runtimeScope: shared
 
 Source packages own upstream URL recognition, signatures, DTOs, pagination and mapping to `Track` and `TrackListing`. Workbench composes the registry, list sessions and playback from portable ports. UI emits search/import/play/download intents. [GM](../userscript/development.md) and [Rust/IPC](../tauri/development.md) own their transport, account context and media access.
 
-| Runtime       | Built-in source directory                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Userscript    | Bilibili, Douyin, NetEase Cloud Music                                                                                           |
-| Tauri desktop | Bilibili, Douyin, NetEase Cloud Music                                                                                           |
-| Tauri mobile  | Bilibili. Android has native account and foreground media ports. See [mobile capabilities](../tauri/mobile.md) for exact scope. |
-| Web           | One built-in same-origin test track. See [Web workbench](../web.md).                                                            |
+| Runtime       | Built-in source directory                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Userscript    | Bilibili, NetEase Cloud Music via the unified standalone Rust backend (`@any-music/service-client` over `GM_xmlhttpRequest`).                                 |
+| Tauri desktop | Bilibili, NetEase Cloud Music (routed to the unified Rust backend when connected, with native fallback) and Douyin (retained exclusively on native WebView2). |
+| Tauri mobile  | Bilibili. Android has native account and foreground media ports. See [mobile capabilities](../tauri/mobile.md) for exact scope.                               |
+| Web           | Bilibili, NetEase Cloud Music via the unified standalone Rust backend (`@any-music/service-client`). See [Web workbench](../web.md).                          |
 
 Applications select `*_BUILT_IN_TARGETS` using the runtime form and reject duplicate provider IDs before construction. Roots expose lightweight descriptors, capabilities, URL scopes and contribution metadata. An unsupported URL is rejected before a request. Lazy modules load on first use, cache success and clear failures for retry. Keep provider IDs such as `bilibili`, module IDs such as `source.bilibili`, contribution IDs such as `source.bilibili/provider`, and stored track IDs distinct.
 
