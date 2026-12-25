@@ -1,5 +1,5 @@
 /** Product distribution is explicit. Adding a source never opts it into another runtime. */
-export type BuiltInSourceTarget = 'userscript' | 'desktop' | 'mobile'
+export type BuiltInSourceTarget = 'userscript' | 'desktop' | 'mobile' | 'web'
 
 export interface BuiltInSourceRegistration {
   descriptor: { id: string }

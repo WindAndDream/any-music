@@ -30,10 +30,27 @@ test('third theme styles load as inert values with the same scope ID as their te
     'music-workbench',
     'plugin-ui-vue',
     'plugin-tag-management',
+    'service-client',
   ])
     mkdirSync(join(workspace.root, `packages/${directory}/src`), { recursive: true })
+  const overlay = join(
+    workspace.root,
+    'packages/service-client/src/components/BackendAccountSettingsOverlay.vue',
+  )
+  mkdirSync(join(workspace.root, 'packages/service-client/src/components'), { recursive: true })
+  writeFileSync(
+    overlay,
+    '<template><div class="qr-login" /></template><style scoped>.qr-login { display: grid; }</style>',
+  )
   const hostOutput = plugin.load.call(host, plugin.resolveId('virtual:any-music-theme-styles/host'))
   assert.doesNotMatch(hostOutput, /theme-paper|paper\.vue/)
+  assert.match(hostOutput, new RegExp(`scoped=${themeComponentId(workspace.root, overlay)}&inline`))
+  assert.equal(
+    plugin
+      .transform('import "/overlay.vue?vue&type=style&index=0";\nexport default {};', overlay)
+      .code.trim(),
+    'export default {};',
+  )
   assert.equal(
     plugin
       .transform('import "/paper.vue?vue&type=style&index=0";\nexport default {};', filename)

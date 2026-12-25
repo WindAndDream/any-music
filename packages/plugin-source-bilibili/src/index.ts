@@ -7,6 +7,7 @@ export const BILIBILI_BUILT_IN_TARGETS: readonly BuiltInSourceTarget[] = Object.
   'userscript',
   'desktop',
   'mobile',
+  'web',
 ])
 import type { ModuleDescriptor, ModuleRuntime } from '@any-music/plugin-center'
 

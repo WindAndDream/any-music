@@ -8,6 +8,7 @@ export { parseNeteaseImportUrl } from './url-parser'
 export const NETEASE_BUILT_IN_TARGETS: readonly BuiltInSourceTarget[] = Object.freeze([
   'userscript',
   'desktop',
+  'web',
 ])
 
 export function createNeteaseSourceModule(runtime: ModuleRuntime): ModuleDescriptor {

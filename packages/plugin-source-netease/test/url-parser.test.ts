@@ -46,8 +46,9 @@ describe('NetEase lightweight URL metadata', () => {
   ])('rejects invalid scope or ID %s locally', (url) => {
     expect(() => parseNeteaseImportUrl(url)).toThrow()
   })
-  it('keeps native mobile out of desktop-only source admission', () => {
-    expect(NETEASE_BUILT_IN_TARGETS).toEqual(['userscript', 'desktop'])
+  it('keeps native mobile out of built-in source admission', () => {
+    expect(NETEASE_BUILT_IN_TARGETS).toEqual(['userscript', 'desktop', 'web'])
+    expect(NETEASE_BUILT_IN_TARGETS).not.toContain('mobile')
     expect(createNeteaseSourceModule('tauri')).toMatchObject({
       id: 'source.netease',
       contributions: [{ implementationId: 'netease' }],

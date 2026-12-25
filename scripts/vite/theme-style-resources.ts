@@ -36,6 +36,7 @@ export function themeStyleResources(root: string, app: ThemeStyleConsumer) {
       'packages/music-workbench/src',
       'packages/plugin-ui-vue/src',
       'packages/plugin-tag-management/src',
+      'packages/service-client/src',
       `apps/${app}/src`,
     ],
     ...Object.fromEntries(themeRoots),

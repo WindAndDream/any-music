@@ -122,6 +122,15 @@ export function checkPackageBoundaries(root, { themesOnly = false } = {}) {
       'plugin-sdk',
       'plugin-ui-vue',
     ],
+    'service-client': [
+      'core',
+      'music-workbench',
+      'network-routing',
+      'plugin-center',
+      'plugin-source-bilibili',
+      'plugin-source-netease',
+      'ui',
+    ],
   }
   const errors = []
   const manifests = new Map(

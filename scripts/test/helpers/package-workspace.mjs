@@ -47,6 +47,7 @@ export function createWorkspace(context) {
     'network-routing',
     'account-pool',
     'music-workbench',
+    'service-client',
   ]) {
     manifest(name)
     write(`packages/${name}/src/index.ts`, 'export {}')
