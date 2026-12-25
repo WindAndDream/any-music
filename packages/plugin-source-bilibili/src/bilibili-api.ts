@@ -18,6 +18,8 @@ import type { BilibiliQueryValue } from './wbi-signature'
 
 const API_ROOT = 'https://api.bilibili.com'
 const WBI_KEY_TTL_MS = 10 * 60 * 1000
+// B 站 WBI 搜索等接口同时校验 Referer 与 buvid Cookie；统一发送官方来源头避免触发 v_voucher 风控。
+const BILIBILI_API_HEADERS = { Referer: 'https://www.bilibili.com/' } as const
 
 /** B 站原始接口集中在此处，映射层不会自行拼 URL 或处理响应码。 */
 export class BilibiliApi {
@@ -193,6 +195,7 @@ export class BilibiliApi {
       response = await this.httpClient.request({
         cancellation: this.cancellation,
         url,
+        headers: BILIBILI_API_HEADERS,
         timeoutMs: 15_000,
         credentials: 'include',
       })
@@ -229,6 +232,13 @@ export class BilibiliApi {
     }
 
     if (envelope.code !== 0) throw mapBilibiliError(envelope.code, envelope.message)
+    if (!envelope.data || typeof envelope.data !== 'object' || Array.isArray(envelope.data)) {
+      throw new MusicSourceError('invalid-response', 'B 站返回的数据缺少有效内容。')
+    }
+    const voucher = (envelope.data as { v_voucher?: unknown }).v_voucher
+    if (typeof voucher === 'string' && voucher.trim().length > 0) {
+      throw new MusicSourceError('rate-limited', 'B 站触发了风控验证，请稍后重试或重新登录账号。')
+    }
     return envelope.data
   }
 }

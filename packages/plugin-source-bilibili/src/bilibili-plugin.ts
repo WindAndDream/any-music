@@ -109,12 +109,18 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
       title: `搜索：${query}`,
       loadPage: async (pageNumber) => {
         const data = await this.api.searchVideos(query, pageNumber, pageSize)
+        const resolvedPage = requirePositiveInt(data.page, '搜索页码')
+        const resolvedPageSize = requirePositiveInt(data.pagesize, '搜索分页大小')
+        const total = requireNonNegativeInt(data.numResults, '搜索结果总数')
+        if (data.result !== undefined && !Array.isArray(data.result)) {
+          throw new MusicSourceError('invalid-response', 'B 站搜索响应缺少有效的结果列表。')
+        }
         return {
           items: (data.result ?? []).map(mapSearchVideo),
-          pageNumber: data.page,
-          pageSize: data.pagesize,
-          total: data.numResults,
-          hasMore: data.page * data.pagesize < data.numResults,
+          pageNumber: resolvedPage,
+          pageSize: resolvedPageSize,
+          total,
+          hasMore: resolvedPage * resolvedPageSize < total,
         }
       },
     })
@@ -290,13 +296,16 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
       sourceUrl,
       loadPage: async (pageNumber) => {
         const data = await this.api.getSeason(mid, seasonId, pageNumber, pageSize)
+        const resolvedPage = requirePositiveInt(data.page?.page_num, '合集页码')
+        const resolvedPageSize = requirePositiveInt(data.page?.page_size, '合集分页大小')
+        const total = requireNonNegativeInt(data.page?.total, '合集曲目总数')
         const owner = { mid: data.meta.mid, name: data.meta.name || `UP ${data.meta.mid}` }
         return {
           items: (data.archives ?? []).map((archive) => mapSeasonArchive(archive, owner)),
-          pageNumber: data.page.page_num,
-          pageSize: data.page.page_size,
-          total: data.page.total,
-          hasMore: data.page.page_num * data.page.page_size < data.page.total,
+          pageNumber: resolvedPage,
+          pageSize: resolvedPageSize,
+          total,
+          hasMore: resolvedPage * resolvedPageSize < total,
         }
       },
     })
@@ -314,12 +323,15 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
       sourceUrl,
       loadPage: async (pageNumber) => {
         const data = await this.api.getUpperVideos(mid, keyword, pageNumber, pageSize)
+        const resolvedPage = requirePositiveInt(data.page?.pn, 'UP 投稿页码')
+        const resolvedPageSize = requirePositiveInt(data.page?.ps, 'UP 投稿分页大小')
+        const total = requireNonNegativeInt(data.page?.count, 'UP 投稿总数')
         return {
           items: (data.list?.vlist ?? []).map(mapUpperVideo),
-          pageNumber: data.page.pn,
-          pageSize: data.page.ps,
-          total: data.page.count,
-          hasMore: data.page.pn * data.page.ps < data.page.count,
+          pageNumber: resolvedPage,
+          pageSize: resolvedPageSize,
+          total,
+          hasMore: resolvedPage * resolvedPageSize < total,
         }
       },
     })
@@ -332,13 +344,16 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
       sourceUrl,
       loadPage: async (pageNumber) => {
         const data = await this.api.getUpperAudio(mid, pageNumber, pageSize)
+        const resolvedPage = requirePositiveInt(data.curPage, 'UP 音频页码')
+        const resolvedPageSize = requirePositiveInt(data.pageSize, 'UP 音频分页大小')
+        const total = requireNonNegativeInt(data.totalSize, 'UP 音频总数')
         const items = (data.data ?? []).map(mapAudioSong)
         return {
           items,
-          pageNumber: data.curPage,
-          pageSize: data.pageSize,
-          total: data.totalSize,
-          hasMore: data.curPage * data.pageSize < data.totalSize,
+          pageNumber: resolvedPage,
+          pageSize: resolvedPageSize,
+          total,
+          hasMore: resolvedPage * resolvedPageSize < total,
         }
       },
     })
@@ -388,6 +403,20 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
       },
     })
   }
+}
+
+function requirePositiveInt(value: unknown, fieldLabel: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new MusicSourceError('invalid-response', `B 站返回了无效的${fieldLabel}。`)
+  }
+  return value
+}
+
+function requireNonNegativeInt(value: unknown, fieldLabel: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new MusicSourceError('invalid-response', `B 站返回了无效的${fieldLabel}。`)
+  }
+  return value
 }
 
 function readHtml5QualityNumber(quality: MediaQuality): number {

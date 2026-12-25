@@ -212,4 +212,18 @@ describe('Bilibili listing media metadata', () => {
     })
     expect(request).toHaveBeenCalledTimes(2)
   })
+
+  it('rejects malformed search pagination payloads instead of yielding NaN page numbers', async () => {
+    const { plugin, request } = createPlugin(1)
+    const originalRequest = request.getMockImplementation()!
+    request.mockImplementation(async (input) => {
+      if (new URL(input.url).pathname !== '/x/web-interface/wbi/search/type') {
+        return originalRequest(input)
+      }
+      return response({})
+    })
+
+    const iterator = plugin.search({ query: '纯音乐' }).pages()[Symbol.asyncIterator]()
+    await expect(iterator.next()).rejects.toMatchObject({ code: 'invalid-response' })
+  })
 })

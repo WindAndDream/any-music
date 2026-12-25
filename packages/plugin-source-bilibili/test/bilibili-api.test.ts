@@ -71,4 +71,45 @@ describe('Bilibili HTML5 playback contract', () => {
       high_quality: '1',
     })
   })
+
+  it('sends the Bilibili Referer header and surfaces v_voucher challenges as rate-limited', async () => {
+    const request = vi.fn<HttpClient['request']>(async (input) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/x/web-interface/nav') {
+        return {
+          status: 200,
+          statusText: 'OK',
+          headers: '',
+          body: JSON.stringify({
+            code: 0,
+            message: '0',
+            data: {
+              wbi_img: {
+                img_url: `https://example.com/${'a'.repeat(32)}.png`,
+                sub_url: `https://example.com/${'b'.repeat(32)}.png`,
+              },
+            },
+          }),
+        }
+      }
+      return {
+        status: 200,
+        statusText: 'OK',
+        headers: '',
+        body: JSON.stringify({
+          code: 0,
+          message: '0',
+          data: { v_voucher: 'voucher_example_challenge' },
+        }),
+      }
+    })
+
+    await expect(new BilibiliApi({ request }).searchVideos('音乐', 1, 30)).rejects.toMatchObject({
+      code: 'rate-limited',
+    })
+    expect(request).toHaveBeenCalledTimes(2)
+    for (const [input] of request.mock.calls) {
+      expect(input.headers).toMatchObject({ Referer: 'https://www.bilibili.com/' })
+    }
+  })
 })

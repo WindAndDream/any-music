@@ -534,6 +534,29 @@ describe('useTrackCatalog', () => {
     })
     expect(catalog.hasMore.value).toBe(false)
   })
+
+  it('rejects a page with an invalid pageNumber instead of letting loadedPageCount become NaN', async () => {
+    const plugin = createPlugin(() => ({
+      id: 'search:invalid-page',
+      title: '异常分页',
+      async *pages() {
+        yield {
+          items: [],
+          pageNumber: undefined as unknown as number,
+          pageSize: 30,
+          hasMore: false,
+        }
+      },
+    }))
+    const catalog = useTrackCatalog(plugin)
+
+    await catalog.search('invalid')
+
+    expect(catalog.loadedPageCount.value).toBe(0)
+    expect(catalog.tracks.value).toEqual([])
+    expect(catalog.errorCode.value).toBe('invalid-response')
+    expect(catalog.hasMore.value).toBe(false)
+  })
 })
 
 function createPlugin(createListing: () => TrackListing): MusicSourcePlugin {

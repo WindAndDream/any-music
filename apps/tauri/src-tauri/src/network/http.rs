@@ -13,6 +13,93 @@ mod response;
 use response::HttpResponse;
 
 const DOUYIN_IDENTITY_LIMIT: usize = 32 * 1024;
+const BILIBILI_SPI_URL: &str = "https://api.bilibili.com/x/frontend/finger/spi";
+
+fn is_bilibili_host(url: &reqwest::Url) -> bool {
+    url.host_str()
+        .is_some_and(|host| host == "bilibili.com" || host.ends_with(".bilibili.com"))
+}
+
+fn is_valid_cookie_value(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 512
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b';')
+}
+
+fn has_bilibili_buvid(
+    cookies: &reqwest_cookie_store::CookieStoreMutex,
+    origin: &reqwest::Url,
+) -> bool {
+    let Ok(guard) = cookies.lock() else {
+        return false;
+    };
+    guard
+        .get_request_values(origin)
+        .any(|(name, value)| name == "buvid3" && !value.is_empty())
+}
+
+async fn ensure_bilibili_buvid_from(
+    state: &RuntimeState,
+    account: &Account,
+    session: &Arc<AccountSession>,
+    endpoint: &str,
+    cancellation: &CancellationToken,
+) -> bool {
+    let Ok(origin) = reqwest::Url::parse(endpoint) else {
+        return false;
+    };
+    if has_bilibili_buvid(&session.cookies, &origin) {
+        return false;
+    }
+    let response = match state
+        .send_routed(
+            account,
+            session,
+            |client| {
+                Ok(client
+                    .get(endpoint)
+                    .header(reqwest::header::REFERER, "https://www.bilibili.com/"))
+            },
+            true,
+            Duration::from_secs(10),
+            cancellation,
+        )
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => resp,
+        _ => return false,
+    };
+    let Ok(value) = response.json::<serde_json::Value>().await else {
+        return false;
+    };
+    if value["code"] != 0 {
+        return false;
+    }
+    let Some(b_3) = value["data"]["b_3"]
+        .as_str()
+        .filter(|v| is_valid_cookie_value(v))
+    else {
+        return false;
+    };
+    let b_4 = value["data"]["b_4"]
+        .as_str()
+        .filter(|v| is_valid_cookie_value(v));
+    let domain_attr = if is_bilibili_host(&origin) {
+        "; Domain=bilibili.com"
+    } else {
+        ""
+    };
+    let Ok(mut guard) = session.cookies.lock() else {
+        return false;
+    };
+    let _ = guard.parse(&format!("buvid3={b_3}{domain_attr}; Path=/"), &origin);
+    if let Some(b_4) = b_4 {
+        let _ = guard.parse(&format!("buvid4={b_4}{domain_attr}; Path=/"), &origin);
+    }
+    true
+}
 
 /// Check under the browser lifecycle lock before starting and before applying a probe.
 fn douyin_probe_account(
@@ -198,6 +285,7 @@ async fn execute(
     } else {
         None
     };
+    let mut bilibili_default_referer = false;
     if let Some(session) = &session {
         if session.cancelled.is_cancelled() {
             return Err("operation-cancelled:账号环境已更改。".into());
@@ -208,6 +296,19 @@ async fn execute(
             && !crate::accounts::session::is_identity_probe(&current, input, &url)
         {
             return Err(error.into());
+        }
+        if current.platform_id == "bilibili" && is_bilibili_host(&url) {
+            bilibili_default_referer = !input.headers.as_ref().is_some_and(|headers| {
+                headers
+                    .keys()
+                    .any(|key| key.eq_ignore_ascii_case("referer"))
+            });
+            if ensure_bilibili_buvid_from(state, &current, session, BILIBILI_SPI_URL, cancellation)
+                .await
+                && current.authentication == "credential"
+            {
+                let _ = state.save_credentials(id);
+            }
         }
         if douyin_probe {
             let _lifecycle = state.browsers.lock().unwrap();
@@ -260,10 +361,11 @@ async fn execute(
         return Err("limit-exceeded:请求体超过预算。".into());
     }
     let build = |client: reqwest::Client| {
-        let mut request = apply_headers(
-            client.request(method.clone(), url.clone()),
-            input.headers.as_ref(),
-        )?;
+        let mut request = client.request(method.clone(), url.clone());
+        if bilibili_default_referer {
+            request = request.header(reqwest::header::REFERER, "https://www.bilibili.com/");
+        }
+        let mut request = apply_headers(request, input.headers.as_ref())?;
         if let Some(body) = &input.body {
             request = request.body(body.clone());
         }
@@ -834,5 +936,55 @@ mod tests {
         ] {
             assert!(require_http_route(&url.parse().unwrap()).is_ok());
         }
+    }
+
+    #[tokio::test]
+    async fn bilibili_buvid_bootstrap_populates_cookies_once_via_routed_client() {
+        let directory =
+            std::env::temp_dir().join(format!("http-bili-buvid-{}", uuid::Uuid::new_v4()));
+        let mut state = RuntimeState::new(directory.clone()).unwrap();
+        state.credential_key_loader = Some(Arc::new(|| Ok([0x5a; 32])));
+        let account = crate::state::add_test_account(&state, "bilibili");
+        let session = state.session(&account.id).unwrap();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!(
+            "http://{}/x/frontend/finger/spi",
+            listener.local_addr().unwrap()
+        );
+        let backend = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let request = read_headers(&mut socket).await;
+            assert!(request.contains("referer: https://www.bilibili.com/\r\n"));
+            let body = r#"{"code":0,"data":{"b_3":"NATIVE-B3","b_4":"NATIVE-B4"}}"#;
+            socket
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+        });
+
+        let cancel = CancellationToken::new();
+        assert!(ensure_bilibili_buvid_from(&state, &account, &session, &endpoint, &cancel).await);
+        // Second call sees buvid3 already present and does not send another request.
+        assert!(!ensure_bilibili_buvid_from(&state, &account, &session, &endpoint, &cancel).await);
+        let origin: reqwest::Url = endpoint.parse().unwrap();
+        let cookies: Vec<(String, String)> = session
+            .cookies
+            .lock()
+            .unwrap()
+            .get_request_values(&origin)
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect();
+        assert!(cookies.contains(&("buvid3".into(), "NATIVE-B3".into())));
+        assert!(cookies.contains(&("buvid4".into(), "NATIVE-B4".into())));
+        backend.await.unwrap();
+        drop(state);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 }

@@ -1,4 +1,9 @@
-import { createAppErrorState, formatAppErrorMessage, toAppErrorState } from '@any-music/core'
+import {
+  AppError,
+  createAppErrorState,
+  formatAppErrorMessage,
+  toAppErrorState,
+} from '@any-music/core'
 import type {
   AppErrorCode,
   AppErrorState,
@@ -232,6 +237,9 @@ export function useTrackCatalog(pluginSource: MaybeRefOrGetter<MusicSourcePlugin
       }
 
       const page = result.value
+      if (!Number.isSafeInteger(page.pageNumber) || page.pageNumber < 1) {
+        throw new AppError('invalid-response', '音乐源返回了无效的分页页码。')
+      }
       const identity = activeListing.value?.account
       if (!originAccount.value && identity?.id) {
         originAccount.value = {
