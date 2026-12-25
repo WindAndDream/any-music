@@ -13,7 +13,6 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         local: fileURLToPath(new URL('./index.html', import.meta.url)),
-        remote: fileURLToPath(new URL('./remote.html', import.meta.url)),
       },
     },
   },
@@ -28,7 +27,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     environmentOptions: {
-      jsdom: { url: 'https://example.test/music/', storageQuota: 32_768 },
+      jsdom: { url: 'http://127.0.0.1:8787/', storageQuota: 32_768 },
     },
   },
 })

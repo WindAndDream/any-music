@@ -1,55 +1,47 @@
-import type { MusicSourcePlugin } from '@any-music/core'
 import {
   configureWorkbenchRuntime,
   createWorkbenchModuleDirectory,
-  type StableValueStorage,
 } from '@any-music/music-workbench'
+import { createTagManagementModule } from '@any-music/plugin-tag-management'
+import {
+  createBackendMediaHttpClient,
+  createBackendMusicSources,
+  createBackendSourceModules,
+  type BackendSessionStore,
+} from '@any-music/service-client'
 
-import testHighToneAsset from '../assets/test-high-tone.wav?url'
-import testTrackAsset from '../assets/test-track.wav?url'
-import { createTestTrackSource } from '../features/music-sources/test-track-source'
 import {
   protectedStyles,
   webThemeComposition,
   webThemes,
 } from '../features/plugins/built-in-themes'
-import {
-  createWebStandalonePlaylistCoverCache,
-  type PlaylistCoverCache,
-} from './playlist-cover-cache'
-import { createSameOriginMediaHttp } from './same-origin-media-http'
-import { webStorage } from './web-storage'
 
-export interface ConfigureWebWorkbenchOptions {
-  storage?: StableValueStorage
-  playlistCovers?: PlaylistCoverCache
-  hasExplicitPlaylistCovers?: boolean
-  extraMusicSources?: readonly MusicSourcePlugin[]
-}
+export const loadTagManagement = () => import('@any-music/plugin-tag-management/vue')
 
-export function configureWebWorkbench(options: ConfigureWebWorkbenchOptions = {}): void {
-  const mediaUrls = {
-    tone: new URL(testTrackAsset, document.baseURI),
-    'high-tone': new URL(testHighToneAsset, document.baseURI),
-  }
-  const playlistCovers = options.hasExplicitPlaylistCovers
-    ? options.playlistCovers
-    : (options.playlistCovers ?? createWebStandalonePlaylistCoverCache())
+export function configureWebWorkbench(session: BackendSessionStore): void {
+  const features = [...createBackendSourceModules('web'), createTagManagementModule('web')]
   configureWorkbenchRuntime({
     externalPlugins: 'none',
-    storage: options.storage ?? webStorage,
-    playlistCovers,
-    http: createSameOriginMediaHttp(Object.values(mediaUrls), location.origin),
-    builtInMusicSources: [createTestTrackSource(mediaUrls), ...(options.extraMusicSources ?? [])],
+    storage: session.getActiveStorage(),
+    playlistCovers: session.getActivePlaylistCovers(),
+    http: createBackendMediaHttpClient(() => session.getApiClient()),
+    builtInMusicSources: createBackendMusicSources(session.accountRuntime),
+    subscribeSourceInvalidation: session.accountRuntime.subscribeSourceInvalidation,
+    loadTagManagement,
     configureProxy() {},
-    openLogin() {},
+    openLogin(_, platformId) {
+      window.dispatchEvent(
+        new CustomEvent('any-music:open-backend-account-login', { detail: platformId }),
+      )
+    },
     uiThemes: webThemes,
     themes: webThemeComposition,
     protectedStyles,
     modules: {
       runtime: 'web',
       form: 'desktop',
-      directory: createWorkbenchModuleDirectory('web', [], webThemes),
+      features,
+      directory: createWorkbenchModuleDirectory('web', features, webThemes),
     },
   })
 }

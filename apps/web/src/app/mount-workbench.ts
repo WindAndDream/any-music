@@ -1,33 +1,63 @@
+import {
+  createBackendSessionStore,
+  LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
+  type BackendConfigStorage,
+  type BackendSessionStore,
+  type ServiceTransport,
+} from '@any-music/service-client'
 import { createPinia } from 'pinia'
 import { createApp, type App as VueApp } from 'vue'
 
 import App from '../App.vue'
 import { configureWebWorkbench } from '../platform/configure-web-workbench'
-import { createWebSessionStore, type WebSessionStore } from '../platform/session-store'
-import { detectRuntimeMode, type WebRuntimeMode } from './runtime-mode'
+import { webStorage } from '../platform/web-storage'
+
+const BACKEND_CONFIG_KEY = 'any-music:web:backend-config:v1'
+
+function createWebConfigStorage(): BackendConfigStorage {
+  return {
+    read() {
+      try {
+        const raw = localStorage.getItem(BACKEND_CONFIG_KEY)
+        if (!raw) return undefined
+        const parsed = JSON.parse(raw) as unknown
+        if (parsed && typeof parsed === 'object' && 'serverUrl' in parsed) {
+          const url = (parsed as { serverUrl?: unknown }).serverUrl
+          if (typeof url === 'string' && url.trim()) return { serverUrl: url.trim() }
+        }
+      } catch {
+        /* ignore malformed saved backend config */
+      }
+      return undefined
+    },
+    write(config) {
+      try {
+        localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify({ serverUrl: config.serverUrl }))
+      } catch {
+        /* ignore storage quota failures */
+      }
+    },
+  }
+}
 
 export interface MountWebWorkbenchOptions {
-  session?: WebSessionStore
+  session?: BackendSessionStore
   autoOpenConnection?: boolean
 }
 
 export interface BootstrapWebWorkbenchOptions {
   baseUrl?: string | URL
-  runtimeMode?: WebRuntimeMode
+  transport?: ServiceTransport
   autoOpenConnection?: boolean
-  signal?: AbortSignal
+  autoConnect?: boolean
 }
 
 export interface WebWorkbenchHandle {
-  readonly session: WebSessionStore
+  readonly session: BackendSessionStore
   getApp(): VueApp | undefined
   unmount(): void
 }
 
-/**
- * Synchronously mounts the Classic workbench onto `target`.
- * Used directly by standalone tests or after a session store is already prepared.
- */
 export function mountWebWorkbench(
   target: HTMLElement,
   options: MountWebWorkbenchOptions = {},
@@ -35,15 +65,11 @@ export function mountWebWorkbench(
   const ownsSession = !options.session
   const session =
     options.session ??
-    createWebSessionStore({
-      runtimeMode: 'standalone',
+    createBackendSessionStore({
+      defaultServerUrl: window.location.origin,
+      selectionStorageKey: 'any-music:web:selected-accounts:v1',
     })
-  configureWebWorkbench({
-    storage: session.getActiveStorage(),
-    playlistCovers: session.getActivePlaylistCovers(),
-    hasExplicitPlaylistCovers: true,
-    extraMusicSources: session.getActiveServerSources(),
-  })
+  configureWebWorkbench(session)
   const app = createApp(App, {
     session,
     autoOpenConnection: options.autoOpenConnection ?? false,
@@ -61,34 +87,30 @@ export function mountWebWorkbench(
   return app
 }
 
-/**
- * Async full-stack Web bootstrap:
- * 1. Detects runtime mode (`standalone` / `local-service` / `remote-service`).
- * 2. In `local-service`, hydrates authoritative SQLite library before initial mount.
- * 3. Remounts Classic with a fresh Pinia instance whenever the active storage
- *    transitions (connect / disconnect / reload / one-time local import).
- */
 export async function bootstrapWebWorkbench(
   target: HTMLElement,
   options: BootstrapWebWorkbenchOptions = {},
 ): Promise<WebWorkbenchHandle> {
-  const detected =
-    options.runtimeMode !== undefined
-      ? { mode: options.runtimeMode }
-      : await detectRuntimeMode({ baseUrl: options.baseUrl, signal: options.signal })
+  const defaultServerUrl =
+    options.baseUrl !== undefined
+      ? typeof options.baseUrl === 'string'
+        ? options.baseUrl
+        : options.baseUrl.href
+      : new URL('./', window.location.href).href
 
   let mountedApp: VueApp | undefined
   let readyForRemount = false
   let disposed = false
 
-  const autoOpenConnection =
-    options.autoOpenConnection ??
-    new URLSearchParams(window.location.search).get('connect') === 'remote'
-
-  const session = createWebSessionStore({
-    runtimeMode: detected.mode,
-    baseUrl: options.baseUrl,
-    onStorageActivated() {
+  const session = createBackendSessionStore({
+    defaultServerUrl,
+    allowServerUrlEdit: true,
+    persistToken: false,
+    transport: options.transport,
+    configStorage: options.baseUrl ? undefined : createWebConfigStorage(),
+    selectionStorageKey: 'any-music:web:selected-accounts:v1',
+    readImportableLocalLibrary: () => webStorage.read<unknown>(LOCAL_MUSIC_LIBRARY_STORAGE_KEY),
+    onSessionChanged() {
       if (!readyForRemount || disposed) return
       remount()
     },
@@ -106,8 +128,12 @@ export async function bootstrapWebWorkbench(
     })
   }
 
-  if (detected.mode === 'local-service') {
-    await session.connect()
+  let autoOpenConnection = options.autoOpenConnection ?? false
+  if (options.autoConnect !== false) {
+    const connected = await session.connect()
+    if (!connected && !autoOpenConnection && session.runtimeMode.value === 'remote-service') {
+      autoOpenConnection = true
+    }
   }
 
   if (!disposed) {

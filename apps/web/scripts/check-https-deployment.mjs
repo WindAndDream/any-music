@@ -156,7 +156,7 @@ function accessToken(privateKey, subject, expired = false) {
 test('Web release over a same-origin HTTPS subpath', { timeout: 30_000 }, async (t) => {
   await access(executable)
   const assets = await readdir(new URL('assets/', dist))
-  const pages = ['index.html', 'remote.html']
+  const pages = ['index.html']
   const files = new Map(
     [...pages, ...assets.map((name) => `assets/${name}`)].map((name) => [
       `${prefix}${name}`,
@@ -292,7 +292,7 @@ test('Web release over a same-origin HTTPS subpath', { timeout: 30_000 }, async 
     assert.deepEqual(JSON.parse(response.body), {
       status: 'ok',
       mode: 'remote-service',
-      schemaVersion: 3,
+      schemaVersion: 4,
     })
   }
   await assertHealth()
@@ -472,9 +472,9 @@ test('Web release over a same-origin HTTPS subpath', { timeout: 30_000 }, async 
         })
         assert.equal(crossPlaylist.status, 404)
 
-        const sourcesResponse = await api('sources', { token })
-        assert.equal(sourcesResponse.status, 200)
-        assert.deepEqual(JSON.parse(sourcesResponse.body), { sources: [] })
+        const accountsResponse = await api('accounts', { token })
+        assert.equal(accountsResponse.status, 200)
+        assert.deepEqual(JSON.parse(accountsResponse.body), { accounts: [] })
       }),
     )
 
@@ -490,7 +490,7 @@ test('Web release over a same-origin HTTPS subpath', { timeout: 30_000 }, async 
   assert.equal(readerPlaylists.status, 200)
   assert.deepEqual(JSON.parse(readerPlaylists.body), { playlists: [], canCreate: false })
   assert.equal((await api('library', { token: readerToken })).status, 403)
-  assert.equal((await api('sources', { token: readerToken })).status, 403)
+  assert.equal((await api('accounts', { token: readerToken })).status, 403)
   assert.equal(
     (
       await api('playlists', {
@@ -508,15 +508,6 @@ test('Web release over a same-origin HTTPS subpath', { timeout: 30_000 }, async 
   assert.equal((await api('playlists')).status, 502)
   const classic = await get(`${prefix}index.html`)
   assert.equal(classic.status, 200)
-  const audio = assets.find((name) => /^test-track-.*\.wav$/.test(name))
-  assert(audio, 'Classic must ship the bundled audio fixture')
-  const media = await get(`${prefix}assets/${audio}`)
-  assert.equal(media.status, 200)
-  assert.equal(media.headers['content-type'], 'audio/wav')
-  assert.deepEqual(
-    media.body,
-    await readFile(new URL('../src/assets/test-track.wav', import.meta.url)),
-  )
 
   service = startService(backendPort, fixture.path)
   await service.ready

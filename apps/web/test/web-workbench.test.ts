@@ -1,0 +1,185 @@
+import type { ServiceTransport, ServiceTransportResponse } from '@any-music/service-client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { bootstrapWebWorkbench, type WebWorkbenchHandle } from '../src/app/mount-workbench'
+
+let handle: WebWorkbenchHandle | undefined
+
+beforeEach(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }),
+  })
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  }
+})
+
+afterEach(() => {
+  handle?.unmount()
+  handle = undefined
+  document.body.innerHTML = ''
+  localStorage.clear()
+})
+
+function createMockBackendTransport(): ServiceTransport {
+  return {
+    async send(req): Promise<ServiceTransportResponse> {
+      const { pathname } = new URL(req.url)
+      if (pathname.endsWith('/api/v1/health')) {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          text: JSON.stringify({ status: 'ok', mode: 'local-service', schemaVersion: 4 }),
+        }
+      }
+      if (pathname.endsWith('/api/v1/library')) {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json', etag: '"lib-1"' },
+          text: JSON.stringify({
+            schemaVersion: 4,
+            revision: 1,
+            profile: { id: 'web-local', displayName: 'Web User' },
+            settings: { historyLimit: 500 },
+            tracks: [],
+            playlists: [],
+            history: [],
+            customTracks: [],
+          }),
+        }
+      }
+      if (pathname.endsWith('/api/v1/namespaces/workbench')) {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          text: JSON.stringify({ namespace: 'workbench', entries: [] }),
+        }
+      }
+      if (pathname.endsWith('/api/v1/accounts')) {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          text: JSON.stringify({
+            accounts: [
+              {
+                id: 'bili-1',
+                platformId: 'bilibili',
+                name: 'B站主号',
+                platformUserId: '10086',
+                platformNickname: 'BiliUser',
+                status: 'ready',
+                state: {
+                  login: 'signed-in',
+                  verification: 'not-required',
+                  connection: 'available',
+                },
+                enabled: true,
+                authentication: 'credential',
+                userAgent: 'TestUA',
+                pending: false,
+                createdAtMs: 1,
+                updatedAtMs: 1,
+              },
+            ],
+          }),
+        }
+      }
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        text: JSON.stringify({}),
+      }
+    },
+  }
+}
+
+function queryDeep<T extends Element>(root: ParentNode, selector: string): T | null {
+  const direct = root.querySelector<T>(selector)
+  if (direct) return direct
+  for (const el of root.querySelectorAll('*')) {
+    if (el.shadowRoot) {
+      const nested = queryDeep<T>(el.shadowRoot, selector)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
+function collectDeepText(root: ParentNode): string {
+  let text = ''
+  for (const node of root.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? ''
+    } else if (node instanceof Element) {
+      text += collectDeepText(node)
+      if (node.shadowRoot) text += collectDeepText(node.shadowRoot)
+    }
+  }
+  return text
+}
+
+describe('Web unified backend workbench', () => {
+  it('mounts Classic with Bilibili & NetEase platform selection, account switcher, and tag management', async () => {
+    const root = document.createElement('div')
+    document.body.append(root)
+
+    handle = await bootstrapWebWorkbench(root, {
+      baseUrl: 'http://127.0.0.1:8787/',
+      transport: createMockBackendTransport(),
+    })
+
+    expect(handle.session.isConnected.value).toBe(true)
+    expect(handle.session.runtimeMode.value).toBe('local-service')
+    expect(handle.session.accountRuntime.accounts.value).toHaveLength(1)
+
+    // Top bar platform picker loads with Classic theme (inside ThemeHost shadowRoot) and shows 哔哩哔哩 and 网易云音乐.
+    const pickerButton = await vi.waitFor(
+      () => {
+        const button = queryDeep<HTMLButtonElement>(root, 'button[aria-label^="切换音乐平台"]')
+        expect(button).not.toBeNull()
+        return button!
+      },
+      { timeout: 3_000 },
+    )
+    expect(pickerButton.textContent).toContain('哔哩哔哩')
+    pickerButton.click()
+    await vi.waitFor(() => {
+      const text = collectDeepText(root)
+      expect(text).toContain('哔哩哔哩')
+      expect(text).toContain('网易云音乐')
+    })
+
+    // Opening the Desktop-aligned add-account flow renders inside the protected ShadowRoot with host styles and scope ID.
+    window.dispatchEvent(
+      new CustomEvent('any-music:open-backend-account-login', { detail: 'netease' }),
+    )
+    const addPath = await vi.waitFor(
+      () => {
+        const element = queryDeep<HTMLElement>(root, 'nav[aria-label="账号管理路径"]')
+        expect(element).not.toBeNull()
+        return element!
+      },
+      { timeout: 3_000 },
+    )
+    const scopeAttr = [...addPath.attributes].find((attr) => attr.name.startsWith('data-v-'))?.name
+    expect(scopeAttr).toBeDefined()
+    const shadowRoot = addPath.getRootNode()
+    expect(shadowRoot).toBeInstanceOf(ShadowRoot)
+    expect((shadowRoot as ShadowRoot).querySelector('style')).not.toBeNull()
+    expect(collectDeepText(root)).toContain('添加并登录')
+  })
+})

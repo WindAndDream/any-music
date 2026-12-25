@@ -2,7 +2,6 @@ import { formatAppErrorMessage, toAppErrorState } from '@any-music/core'
 
 import { bootstrapWebWorkbench } from './app/mount-workbench'
 import { protectedStyles } from './features/plugins/built-in-themes'
-import { showBrowserOwnershipPreflight } from './platform/ownership-preflight'
 
 import './styles/app.css'
 
@@ -19,11 +18,9 @@ function renderStartupError(cause: unknown): void {
   target.replaceChildren(notice, retry)
 }
 
-if (!showBrowserOwnershipPreflight(target, location)) {
-  const hostStyles = document.createElement('style')
-  hostStyles.dataset.amHostStyles = ''
-  hostStyles.textContent = protectedStyles
-  document.head.append(hostStyles)
+const hostStyles = document.createElement('style')
+hostStyles.dataset.amHostStyles = ''
+hostStyles.textContent = protectedStyles
+document.head.append(hostStyles)
 
-  void bootstrapWebWorkbench(target).catch(renderStartupError)
-}
+void bootstrapWebWorkbench(target).catch(renderStartupError)

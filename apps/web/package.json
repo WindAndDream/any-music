@@ -17,7 +17,9 @@
   "dependencies": {
     "@any-music/core": "workspace:*",
     "@any-music/music-workbench": "workspace:*",
+    "@any-music/plugin-tag-management": "workspace:*",
     "@any-music/plugin-ui-vue": "workspace:*",
+    "@any-music/service-client": "workspace:*",
     "@any-music/theme-default": "workspace:*",
     "@any-music/ui": "workspace:*",
     "pinia": "catalog:",
