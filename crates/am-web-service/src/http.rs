@@ -137,7 +137,7 @@ async fn playlists_route(
                 .map_err(|_| ServiceError::Invalid("输入内容无效。"))?;
             Some(input)
         }
-        _ => return Err(ServiceError::MethodNotAllowed),
+        _ => return Err(ServiceError::MethodNotAllowed("GET, POST")),
     };
     let actor = service.identity.authenticate(&parts.headers)?;
     let mut store = timeout(STORE_LOCK_TIMEOUT, service.playlists.lock_owned())

@@ -20,11 +20,25 @@ test('VM profiles and adapter roots stay engine-free; native imports and product
   )
   workspace.write('packages/plugin-vm/src/index.ts', "import 'node:fs'; import '@any-music/core'")
   workspace.write('apps/tauri/src/main.ts', "import '@any-music/plugin-testkit'")
+  workspace.write('apps/web/src/main.ts', "import '@any-music/plugin-cli'")
   const errors = workspace.check()
   assert.ok(errors.some((error) => error.includes('profile.ts eagerly loads @jitl/')))
   assert.ok(errors.some((error) => error.includes('inject native runtime capabilities')))
   assert.ok(errors.some((error) => error.includes('disallowed internal import @any-music/core')))
-  assert.ok(errors.some((error) => error.includes('production applications cannot import testkit')))
+  assert.ok(
+    errors.some(
+      (error) =>
+        error.replaceAll('\\', '/').includes('apps/tauri/src/main.ts') &&
+        error.includes('production applications cannot import testkit'),
+    ),
+  )
+  assert.ok(
+    errors.some(
+      (error) =>
+        error.replaceAll('\\', '/').includes('apps/web/src/main.ts') &&
+        error.includes('production applications cannot import testkit'),
+    ),
+  )
 })
 
 test('trusted build directory discovery cannot eagerly load Vue through the workbench root', (context) => {

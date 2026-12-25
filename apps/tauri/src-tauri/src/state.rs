@@ -13,6 +13,13 @@ use tokio_util::sync::CancellationToken;
 
 pub type CredentialKeyLoader = Arc<dyn Fn() -> Result<[u8; 32], String> + Send + Sync>;
 
+pub(crate) fn lock_mutex<'a, T>(
+    mutex: &'a Mutex<T>,
+    error_message: &'static str,
+) -> Result<std::sync::MutexGuard<'a, T>, String> {
+    mutex.lock().map_err(|_| error_message.to_owned())
+}
+
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 pub struct AccountSession {
     pub cookies: Arc<CookieStoreMutex>,
@@ -61,6 +68,8 @@ pub struct RuntimeState {
     pub media: Mutex<HashMap<String, crate::media::MediaGrant>>,
     pub media_port: Mutex<u16>,
     pub key: Mutex<Option<[u8; 32]>>,
+    pub(crate) product_write: Arc<Mutex<()>>,
+    pub(crate) sidebar_preference_lock: Arc<Mutex<()>>,
 }
 impl RuntimeState {
     pub fn new(directory: PathBuf) -> Result<Self, String> {
@@ -130,6 +139,8 @@ impl RuntimeState {
             media: Mutex::new(HashMap::new()),
             media_port: Mutex::new(0),
             key: Mutex::new(None),
+            product_write: Arc::new(Mutex::new(())),
+            sidebar_preference_lock: Arc::new(Mutex::new(())),
         })
     }
     pub fn account(&self, id: &str) -> Result<Account, String> {
@@ -137,10 +148,7 @@ impl RuntimeState {
         if self.usage.is_deleting(id) {
             return Err("operation-cancelled:账号正在删除，旧操作已中止。".into());
         }
-        let account = self
-            .snapshot
-            .lock()
-            .unwrap()
+        let account = lock_mutex(&self.snapshot, "账号状态锁不可用。")?
             .accounts
             .iter()
             .find(|a| a.id == id)
@@ -165,7 +173,7 @@ impl RuntimeState {
         &self,
         change: impl FnOnce(&mut Snapshot) -> Result<R, String>,
     ) -> Result<R, String> {
-        let mut current = self.snapshot.lock().unwrap();
+        let mut current = lock_mutex(&self.snapshot, "账号状态锁不可用。")?;
         let mut next = current.clone();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -205,7 +213,7 @@ impl RuntimeState {
         })
     }
     pub fn key(&self) -> Result<[u8; 32], String> {
-        let mut key = self.key.lock().unwrap();
+        let mut key = lock_mutex(&self.key, "凭证密钥锁不可用。")?;
         if let Some(value) = *key {
             return Ok(value);
         }
@@ -221,7 +229,7 @@ impl RuntimeState {
         if account.platform_id.starts_with("external:") {
             return Err("外置来源不能访问内置账号请求通道。".into());
         }
-        let mut sessions = self.sessions.lock().unwrap();
+        let mut sessions = lock_mutex(&self.sessions, "账号会话锁不可用。")?;
         if let Some(value) = sessions.get(id) {
             return Ok(value.clone());
         }
@@ -264,7 +272,11 @@ impl RuntimeState {
         }))
     }
     pub fn clear_qr(&self, id: &str) -> Option<QrSession> {
-        let old = self.qr.lock().unwrap().remove(id);
+        let old = self
+            .qr
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(id);
         if let Some(value) = &old {
             value.session.cancelled.cancel();
             self.douyin_browsers.cancel(id);
@@ -274,11 +286,12 @@ impl RuntimeState {
     pub fn save_credentials(&self, id: &str) -> Result<(), String> {
         let session = self.session(id)?;
         let mut bytes = Vec::new();
-        cookie_store::serde::json::save_incl_expired_and_nonpersistent(
-            &session.cookies.lock().unwrap(),
-            &mut bytes,
-        )
-        .map_err(|_| "无法序列化凭证。")?;
+        let cookies = session
+            .cookies
+            .lock()
+            .map_err(|_| "Cookie 状态锁不可用。".to_owned())?;
+        cookie_store::serde::json::save_incl_expired_and_nonpersistent(&cookies, &mut bytes)
+            .map_err(|_| "无法序列化凭证。")?;
         vault::write_atomic(
             &self.directory.join(format!("{id}.vault")),
             &vault::seal(&self.key()?, &bytes)?,

@@ -383,7 +383,7 @@ export function checkPackageBoundaries(root, { themesOnly = false } = {}) {
     walk(resolve(root, 'packages', entry))
   }
 
-  for (const app of ['userscript', 'tauri']) {
+  for (const app of ['userscript', 'tauri', 'web']) {
     const directory = resolve(root, 'apps', app)
     if (!existsSync(resolve(directory, 'src'))) continue
     for (const file of files(resolve(directory, 'src'))) {

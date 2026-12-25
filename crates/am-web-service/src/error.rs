@@ -10,7 +10,7 @@ pub(crate) enum ServiceError {
     Forbidden,
     Invalid(&'static str),
     NotFound,
-    MethodNotAllowed,
+    MethodNotAllowed(&'static str),
     Limit,
     Timeout,
     Busy,
@@ -20,6 +20,10 @@ pub(crate) enum ServiceError {
 
 impl IntoResponse for ServiceError {
     fn into_response(self) -> Response {
+        let allow_header = match self {
+            Self::MethodNotAllowed(allow) => Some(allow),
+            _ => None,
+        };
         let (status, code, status_code, category, message, severity, retryable) = match self {
             Self::Unauthenticated => (
                 401,
@@ -57,7 +61,7 @@ impl IntoResponse for ServiceError {
                 "warning",
                 false,
             ),
-            Self::MethodNotAllowed => (
+            Self::MethodNotAllowed(_) => (
                 405,
                 "unsupported-operation",
                 "AM-1002",
@@ -129,10 +133,10 @@ impl IntoResponse for ServiceError {
                 .headers_mut()
                 .insert(header::WWW_AUTHENTICATE, "Bearer".parse().unwrap());
         }
-        if status == 405 {
+        if let Some(allow) = allow_header {
             response
                 .headers_mut()
-                .insert(header::ALLOW, "GET, POST".parse().unwrap());
+                .insert(header::ALLOW, header::HeaderValue::from_static(allow));
         }
         response
     }

@@ -1,12 +1,7 @@
 //! Product snapshot IPC owns product.json, independently of account configuration and credentials.
 use super::vault;
 use crate::{browser::verification::require_main, state::RuntimeState};
-use std::sync::Mutex;
 use tauri::{State, Webview};
-
-// Serializes the revision check with the atomic replacement, including concurrent IPC calls.
-static PRODUCT_WRITE: Mutex<()> = Mutex::new(());
-static SIDEBAR_PREFERENCE: Mutex<()> = Mutex::new(());
 
 fn validate_replacement(
     previous: &serde_json::Value,
@@ -39,41 +34,52 @@ fn validate_replacement(
 }
 
 #[tauri::command]
-pub fn save_product_data(
+pub async fn save_product_data(
     webview: Webview,
     state: State<'_, RuntimeState>,
     value: serde_json::Value,
 ) -> Result<(), String> {
     require_main(&webview)?;
-    let _guard = PRODUCT_WRITE.lock().map_err(|_| "产品存储锁不可用。")?;
-    let bytes = serde_json::to_vec(&value).map_err(|_| "资料库序列化失败。")?;
-    if bytes.len() > 32 * 1024 * 1024 {
-        return Err("资料库超过 32 MiB 存储预算。".into());
-    }
     let path = state.directory.join("product.json");
-    vault::recover_atomic(&path)?;
-    if path.exists() {
-        let previous_bytes = std::fs::read(&path).map_err(|_| "无法读取产品快照。")?;
-        let previous: serde_json::Value =
-            serde_json::from_slice(&previous_bytes).map_err(|_| "产品快照损坏，已保留原文件。")?;
-        validate_replacement(&previous, &value)?;
-    }
-    vault::write_atomic(&path, &bytes)
+    let lock = state.product_write.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lock.lock().map_err(|_| "产品存储锁不可用。")?;
+        let bytes = serde_json::to_vec(&value).map_err(|_| "资料库序列化失败。")?;
+        if bytes.len() > 32 * 1024 * 1024 {
+            return Err("资料库超过 32 MiB 存储预算。".into());
+        }
+        vault::recover_atomic(&path)?;
+        if path.exists() {
+            let previous_bytes = std::fs::read(&path).map_err(|_| "无法读取产品快照。")?;
+            let previous: serde_json::Value = serde_json::from_slice(&previous_bytes)
+                .map_err(|_| "产品快照损坏，已保留原文件。")?;
+            validate_replacement(&previous, &value)?;
+        }
+        vault::write_atomic(&path, &bytes)
+    })
+    .await
+    .map_err(|_| "产品保存任务失败。".to_owned())?
 }
 
 #[tauri::command]
-pub fn load_product_data(
+pub async fn load_product_data(
     webview: Webview,
     state: State<'_, RuntimeState>,
 ) -> Result<serde_json::Value, String> {
     require_main(&webview)?;
     let path = state.directory.join("product.json");
-    vault::recover_atomic(&path)?;
-    if !path.exists() {
-        return Ok(serde_json::json!({}));
-    }
-    serde_json::from_slice(&std::fs::read(path).map_err(|_| "无法读取资料库。")?)
-        .map_err(|_| "资料库存储损坏。".into())
+    let lock = state.product_write.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lock.lock().map_err(|_| "产品存储锁不可用。")?;
+        vault::recover_atomic(&path)?;
+        if !path.exists() {
+            return Ok(serde_json::json!({}));
+        }
+        serde_json::from_slice(&std::fs::read(path).map_err(|_| "无法读取资料库。")?)
+            .map_err(|_| "资料库存储损坏。".into())
+    })
+    .await
+    .map_err(|_| "产品读取任务失败。".to_owned())?
 }
 
 #[tauri::command]
@@ -84,10 +90,9 @@ pub async fn sidebar_collapse_preference(
 ) -> Result<Option<bool>, String> {
     require_main(&webview)?;
     let path = state.directory.join("sidebar-collapsed.json");
+    let lock = state.sidebar_preference_lock.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = SIDEBAR_PREFERENCE
-            .lock()
-            .map_err(|_| "侧栏设置锁不可用。")?;
+        let _guard = lock.lock().map_err(|_| "侧栏设置锁不可用。")?;
         if let Some(value) = value {
             vault::write_atomic(&path, if value { b"true" } else { b"false" })?;
             return Ok(Some(value));

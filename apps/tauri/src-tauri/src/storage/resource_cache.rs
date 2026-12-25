@@ -110,6 +110,11 @@ fn now() -> u64 {
 fn storage_error(error: impl std::fmt::Display) -> String {
     format!("storage-write-failed:缓存存储不可用：{error}")
 }
+fn lock_cache<T>(mutex: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>, String> {
+    mutex
+        .lock()
+        .map_err(|_| "storage-write-failed:缓存存储锁不可用。".to_owned())
+}
 fn validate_capacity(capacity: u64) -> Result<(), String> {
     if !(MIN_CAPACITY..=MAX_CAPACITY).contains(&capacity) {
         return Err("invalid-input:缓存容量必须在 128 MiB 至 100 GiB 之间。".into());
@@ -164,7 +169,8 @@ impl ResourceCache {
         let cache = self.clone();
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            work(&mut cache.inner.lock().unwrap(), &cache)
+            let mut inner = lock_cache(&cache.inner)?;
+            work(&mut inner, &cache)
         })
         .await
         .map_err(storage_error)?
@@ -199,12 +205,12 @@ impl ResourceCache {
                 directory,
                 inner.preferences.capacity_bytes,
             )?);
-            self.memory
-                .lock()
-                .unwrap()
-                .configure(inner.preferences.memory_capacity_bytes);
+            lock_cache(&self.memory)?.configure(inner.preferences.memory_capacity_bytes);
         }
-        Ok(inner.open.as_mut().unwrap())
+        inner
+            .open
+            .as_mut()
+            .ok_or_else(|| "storage-write-failed:缓存未打开。".to_owned())
     }
     pub fn epoch(&self) -> u64 {
         self.epoch.load(Ordering::Acquire)
@@ -252,7 +258,9 @@ impl ResourceCache {
         if offset > i64::MAX as u64 {
             return None;
         }
-        if let Some(piece) = self.memory.lock().unwrap().read(&key, offset) {
+        if let Ok(mut memory) = self.memory.lock()
+            && let Some(piece) = memory.read(&key, offset)
+        {
             return Some(piece);
         }
         let epoch = self.epoch();
@@ -260,7 +268,7 @@ impl ResourceCache {
         let cache = self.clone();
         let job = tokio::task::spawn_blocking(move || -> Result<Option<Piece>, String> {
             let _permit = permit;
-            let mut inner = cache.inner.lock().unwrap();
+            let mut inner = lock_cache(&cache.inner)?;
             let opened = cache.open(&mut inner)?;
             let piece = opened.db.query_row(
                 "SELECT offset,total,mime,body,expires FROM resources WHERE key=?1 AND offset<=?2 AND offset+length(body)>?2 AND expires>?3 ORDER BY offset DESC LIMIT 1",
@@ -272,7 +280,7 @@ impl ResourceCache {
                 // Coalesce hot accesses to one index update per minute per chunk.
                 opened.db.execute("UPDATE resources SET touched=?3 WHERE key=?1 AND offset=?2 AND touched<?3-60", params![key, p.offset, now()]).map_err(storage_error)?;
                 if cache.epoch() == epoch {
-                    cache.memory.lock().unwrap().put(&key, p, *expires);
+                    lock_cache(&cache.memory)?.put(&key, p, *expires);
                 }
             }
             Ok(piece.map(|(p, _)| p))
@@ -335,13 +343,16 @@ impl ResourceCache {
         let cache = self.clone();
         let job = tokio::task::spawn_blocking(move || -> Result<(), String> {
             let _permit = permit;
-            let mut inner = cache.inner.lock().unwrap();
+            let mut inner = lock_cache(&cache.inner)?;
             if cache.epoch() != epoch {
                 return Ok(());
             }
             cache.open(&mut inner)?;
             let capacity = inner.preferences.capacity_bytes;
-            let opened = inner.open.as_mut().unwrap();
+            let opened = inner
+                .open
+                .as_mut()
+                .ok_or_else(|| "storage-write-failed:缓存未打开。".to_owned())?;
             // Replacing a representation invalidates every old segment before publishing bytes.
             let old_total: Option<u64> = opened
                 .db
@@ -353,7 +364,7 @@ impl ResourceCache {
                 .optional()
                 .map_err(storage_error)?;
             if old_total.is_some_and(|total| total != piece.total) {
-                cache.memory.lock().unwrap().invalidate(&key);
+                lock_cache(&cache.memory)?.invalidate(&key);
                 opened.remove_key(&key)?;
             }
             let existing: Option<(u64, u64)> = opened
@@ -399,11 +410,7 @@ impl ResourceCache {
                 .map_err(storage_error)?;
             opened.used += charge;
             opened.count += 1;
-            cache
-                .memory
-                .lock()
-                .unwrap()
-                .put(&key, &piece, now() + TTL_SECONDS);
+            lock_cache(&cache.memory)?.put(&key, &piece, now() + TTL_SECONDS);
             Ok(())
         });
         // A disconnected custom volume cannot stall playback indefinitely. The worker
@@ -415,10 +422,13 @@ impl ResourceCache {
     }
     fn snapshot_inner(&self, inner: &mut Inner) -> Result<CacheSnapshot, String> {
         self.open(inner)?;
-        let opened = inner.open.as_mut().unwrap();
+        let opened = inner
+            .open
+            .as_mut()
+            .ok_or_else(|| "storage-write-failed:缓存未打开。".to_owned())?;
         let (image, audio) = opened.db.query_row("SELECT COALESCE(SUM(CASE WHEN kind='image' THEN length(body) ELSE 0 END),0),COALESCE(SUM(CASE WHEN kind='audio' THEN length(body) ELSE 0 END),0) FROM resources", [], |r| Ok((r.get(0)?, r.get(1)?))).map_err(storage_error)?;
         let (memory_used_bytes, memory_entry_count) = {
-            let memory = self.memory.lock().unwrap();
+            let memory = lock_cache(&self.memory)?;
             (memory.used, memory.count())
         };
         let snapshot = CacheSnapshot {
@@ -433,10 +443,8 @@ impl ResourceCache {
             directory: opened
                 .path
                 .parent()
-                .unwrap()
-                .to_string_lossy()
-                .trim_start_matches(r"\\?\")
-                .into(),
+                .map(|p| p.to_string_lossy().trim_start_matches(r"\\?\").into())
+                .unwrap_or_default(),
             custom_directory: inner.preferences.directory.is_some(),
             can_choose_directory: cfg!(desktop),
         };
@@ -466,7 +474,7 @@ impl ResourceCache {
             next.memory_capacity_bytes = capacity;
             cache.save(&next)?;
             cache.epoch.fetch_add(1, Ordering::AcqRel);
-            cache.memory.lock().unwrap().configure(capacity);
+            lock_cache(&cache.memory)?.configure(capacity);
             inner.preferences = next;
             cache.snapshot_inner(inner)
         })
@@ -481,9 +489,12 @@ impl ResourceCache {
     pub async fn clear(&self) -> Result<CacheSnapshot, String> {
         self.run(|inner, cache| {
             cache.epoch.fetch_add(1, Ordering::AcqRel);
-            cache.memory.lock().unwrap().clear();
+            lock_cache(&cache.memory)?.clear();
             cache.open(inner)?;
-            let opened = inner.open.take().unwrap();
+            let opened = inner
+                .open
+                .take()
+                .ok_or_else(|| "storage-write-failed:缓存未打开。".to_owned())?;
             inner.open = Some(opened.reset(inner.preferences.capacity_bytes)?);
             cache.snapshot_inner(inner)
         })
@@ -506,7 +517,7 @@ impl ResourceCache {
             let mut next = inner.preferences.clone();
             next.directory = directory;
             cache.epoch.fetch_add(1, Ordering::AcqRel);
-            cache.memory.lock().unwrap().clear();
+            lock_cache(&cache.memory)?.clear();
             // Only our own DB contents are removed, including during a directory switch.
             if let Some(opened) = inner.open.take() {
                 inner.open = Some(opened.reset(inner.preferences.capacity_bytes)?);
