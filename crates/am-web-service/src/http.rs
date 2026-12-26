@@ -5,9 +5,13 @@ mod health;
 mod library;
 mod media;
 mod playlists;
+mod setup;
 mod static_files;
 
-use std::{path::Path, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use axum::{
     Router,
@@ -36,6 +40,7 @@ pub struct ServiceRuntimeOptions {
     pub vault: Option<CredentialVault>,
     pub upstream: AccountUpstreamConfig,
     pub cors_origins: Vec<String>,
+    pub userscript_path: Option<PathBuf>,
 }
 
 #[derive(Clone)]
@@ -74,6 +79,25 @@ pub fn playlist_router_with_options(
         .layer(middleware::from_fn_with_state(cors_origins, cors_layer))
 }
 
+pub fn local_api_router(port: u16, store: SqliteStore) -> Router {
+    local_api_router_with_options(port, store, ServiceRuntimeOptions::default())
+}
+
+pub fn local_api_router_with_options(
+    port: u16,
+    store: SqliteStore,
+    options: ServiceRuntimeOptions,
+) -> Router {
+    let cors_origins = Arc::new(options.cors_origins.clone());
+    let userscript_path = options.userscript_path.clone();
+    let api = api_routes(IdentityMode::Local, store, options)
+        .fallback(|| async { ServiceError::NotFound })
+        .layer(middleware::from_fn(response_headers))
+        .layer(middleware::from_fn_with_state(cors_origins, cors_layer));
+    let router = setup::attach_userscript_setup_routes(api, userscript_path);
+    static_files::wrap_local_host_guard(router, port)
+}
+
 pub fn local_workbench_router(port: u16, dist: &Path, store: SqliteStore) -> Router {
     local_workbench_router_with_options(port, dist, store, ServiceRuntimeOptions::default())
 }
@@ -85,10 +109,12 @@ pub fn local_workbench_router_with_options(
     options: ServiceRuntimeOptions,
 ) -> Router {
     let cors_origins = Arc::new(options.cors_origins.clone());
+    let userscript_path = options.userscript_path.clone();
     let api = api_routes(IdentityMode::Local, store, options)
         .layer(middleware::from_fn(response_headers))
         .layer(middleware::from_fn_with_state(cors_origins, cors_layer));
-    static_files::attach_local_static_routes(api, port, dist)
+    let router = setup::attach_userscript_setup_routes(api, userscript_path);
+    static_files::attach_local_static_routes(router, port, dist)
 }
 
 fn api_routes(
@@ -308,7 +334,7 @@ fn apply_cors_headers(headers: &mut axum::http::HeaderMap, origin: HeaderValue) 
     );
 }
 
-async fn response_headers(request: Request, next: Next) -> Response {
+pub(crate) async fn response_headers(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));

@@ -18,21 +18,31 @@ struct LocalAuthorities {
     localhost: HeaderValue,
 }
 
+impl LocalAuthorities {
+    fn for_port(port: u16) -> Self {
+        Self {
+            ipv4: HeaderValue::from_str(&format!("127.0.0.1:{port}"))
+                .expect("the loopback socket is a valid Host header"),
+            localhost: HeaderValue::from_str(&format!("localhost:{port}"))
+                .expect("localhost is a valid Host header"),
+        }
+    }
+}
+
+pub(crate) fn wrap_local_host_guard(router: Router, port: u16) -> Router {
+    let authorities = LocalAuthorities::for_port(port);
+    router.layer(middleware::from_fn_with_state(authorities, local_request))
+}
+
 pub(crate) fn attach_local_static_routes(api_router: Router, port: u16, dist: &Path) -> Router {
-    let authorities = LocalAuthorities {
-        ipv4: HeaderValue::from_str(&format!("127.0.0.1:{port}"))
-            .expect("the loopback socket is a valid Host header"),
-        localhost: HeaderValue::from_str(&format!("localhost:{port}"))
-            .expect("localhost is a valid Host header"),
-    };
-    api_router
+    let router = api_router
         .route("/", get(|| async { Redirect::temporary("/index.html") }))
         .route_service("/index.html", ServeFile::new(dist.join("index.html")))
         .nest_service(
             "/assets",
             ServeDir::new(dist.join("assets")).append_index_html_on_directories(false),
-        )
-        .layer(middleware::from_fn_with_state(authorities, local_request))
+        );
+    wrap_local_host_guard(router, port)
 }
 
 async fn local_request(
@@ -44,7 +54,10 @@ async fn local_request(
     if host != Some(&authorities.ipv4) && host != Some(&authorities.localhost) {
         return ServiceError::Forbidden.into_response();
     }
-    let is_html = matches!(request.uri().path(), "/" | "/index.html");
+    let is_html = matches!(
+        request.uri().path(),
+        "/" | "/index.html" | "/setup/userscript"
+    );
     let mut response = next.run(request).await;
     response
         .headers_mut()

@@ -448,7 +448,7 @@ async fn bilibili_account_qr_login_encrypted_cookies_http_proxy_and_range_media_
         ServiceRuntimeOptions {
             vault: Some(vault.clone()),
             upstream: upstream.clone(),
-            cors_origins: vec![],
+            ..Default::default()
         },
     );
     let server = tokio::spawn(async move {
@@ -567,7 +567,7 @@ async fn bilibili_account_qr_login_encrypted_cookies_http_proxy_and_range_media_
         ServiceRuntimeOptions {
             vault: Some(CredentialVault::load_key_file(&key_path).unwrap()),
             upstream,
-            cors_origins: vec![],
+            ..Default::default()
         },
     );
     let server2 = tokio::spawn(async move {
@@ -860,7 +860,7 @@ async fn bilibili_proxy_bootstraps_and_persists_buvid_cookies_for_search() {
         ServiceRuntimeOptions {
             vault: Some(vault),
             upstream: upstream.clone(),
-            cors_origins: vec![],
+            ..Default::default()
         },
     );
     let server = tokio::spawn(async move {
@@ -924,7 +924,7 @@ async fn bilibili_proxy_bootstraps_and_persists_buvid_cookies_for_search() {
         ServiceRuntimeOptions {
             vault: Some(CredentialVault::load_key_file(&key_path).unwrap()),
             upstream,
-            cors_origins: vec![],
+            ..Default::default()
         },
     );
     let server2 = tokio::spawn(async move {
