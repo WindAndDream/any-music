@@ -33,7 +33,7 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
 - [x] **1.1 Add API-only router and userscript setup routes to `crates/am-web-service`**:
   - Export `local_api_router_with_options(port, store, options)` in `crates/am-web-service/src/http.rs` so Tauri (desktop/mobile) and standalone API-only runs do not require `apps/web/dist`.
   - Add `/setup/userscript` (HTML guide + same-origin `.user.js` interception detector + browser-specific Tampermonkey store fallback) and `/setup/any-music.user.js` (`text/javascript` serving the bundled script path).
-- [ ] **1.2 Add single-instance state, browser opener, and CLI stop support to `crates/am-web-service`**:
+- [x] **1.2 Add single-instance state, browser opener, and CLI stop support to `crates/am-web-service`**:
   - Write a local runtime state file (PID, bound URL, local stop token) under the service data directory so repeated launches reuse the running instance instead of spawning duplicates.
   - Support CLI flags for portable scripts: `--local-api`, `--userscript <path>`, `--open-web`, `--open-userscript`, and `--stop` (authenticated local loopback shutdown endpoint or clean signal).
   - Add Rust unit/integration tests covering API-only router, setup routes, single-instance reuse, and `--stop`.
@@ -94,4 +94,4 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Run portable archive scripts to start Web on dynamic port, stop backend cleanly, and test `/setup/userscript` in a browser with and without Tampermonkey installed.
   - Verify Android build connects to in-process local backend on loopback.
 
-Next: implement 1.2 in `crates/am-web-service` (single-instance runtime state file, browser auto-open flags, `--local-api`, `--userscript`, and `--stop`).
+Next: implement 1.3 in `packages/service-client` (endpoint/mode persistence, optional Web token remember opt-in, and structured startup error classification).
