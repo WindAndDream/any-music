@@ -4,6 +4,7 @@ import {
   createBackendMediaHttpClient,
   createBackendMusicSources,
   createBackendSessionStore,
+  DEFAULT_LOCAL_BACKEND_URL,
   LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
   type BackendConfigStorage,
   type BackendSessionStore,
@@ -18,7 +19,6 @@ import {
 } from '../features/plugins/built-in-workbench-modules'
 import { createGmServiceTransport } from './http/gm-service-transport'
 
-const DEFAULT_BACKEND_URL = 'http://127.0.0.1:8787'
 const BACKEND_CONFIG_KEY = 'any-music:userscript:backend-config:v1'
 const LEGACY_LIBRARY_KEY = `any-music:userscript:${LOCAL_MUSIC_LIBRARY_STORAGE_KEY}`
 
@@ -58,9 +58,10 @@ function createGmConfigStorage(): BackendConfigStorage {
 
 export function createUserscriptBackendSession(onSessionChanged?: () => void): BackendSessionStore {
   return createBackendSessionStore({
-    defaultServerUrl: DEFAULT_BACKEND_URL,
+    defaultServerUrl: DEFAULT_LOCAL_BACKEND_URL,
     allowServerUrlEdit: true,
     persistToken: true,
+    autoDiscoverLocalPort: true,
     transport: createGmServiceTransport(),
     configStorage: createGmConfigStorage(),
     selectionStorageKey: 'any-music:userscript:selected-accounts:v1',

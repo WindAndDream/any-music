@@ -10,7 +10,7 @@ import {
   type ServiceApiClient,
   type ServiceTransport,
 } from '../api/client'
-import { fetchHealth, type ServerRuntimeMode } from '../api/health'
+import { fetchHealth, type HealthResponse, type ServerRuntimeMode } from '../api/health'
 import { importLibrary, type LibraryImportCounts } from '../api/library'
 import { BackendAccountRuntime } from './backend-account-runtime'
 import {
@@ -24,6 +24,12 @@ import {
   createServerStorageBridge,
   type ServerStorageBridge,
 } from './server-storage-bridge'
+
+export const DEFAULT_LOCAL_BACKEND_PORT = 8787
+export const DEFAULT_LOCAL_BACKEND_PORT_SPAN = 20
+export const DEFAULT_LOCAL_BACKEND_URL = `http://127.0.0.1:${DEFAULT_LOCAL_BACKEND_PORT}`
+
+const LOCAL_DISCOVERY_TIMEOUT_MS = 600
 
 export type BackendConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -41,11 +47,96 @@ export interface BackendSessionStoreOptions {
   defaultServerUrl: string
   allowServerUrlEdit?: boolean
   persistToken?: boolean
+  autoDiscoverLocalPort?: boolean
+  localPortFallbackSpan?: number
   transport?: ServiceTransport
   configStorage?: BackendConfigStorage
   selectionStorageKey?: string
   readImportableLocalLibrary?: () => unknown
   onSessionChanged?: () => void
+}
+
+function parseLoopbackDefaultPortUrl(
+  rawUrl: string,
+  span: number,
+): { hostname: string; port: number } | undefined {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'http:') return undefined
+    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') return undefined
+    if (parsed.pathname !== '' && parsed.pathname !== '/') return undefined
+    if (parsed.search || parsed.hash) return undefined
+    const port = parsed.port ? Number(parsed.port) : 80
+    if (
+      !Number.isInteger(port) ||
+      port < DEFAULT_LOCAL_BACKEND_PORT ||
+      port >= DEFAULT_LOCAL_BACKEND_PORT + span
+    ) {
+      return undefined
+    }
+    return { hostname: parsed.hostname, port }
+  } catch {
+    return undefined
+  }
+}
+
+async function discoverShiftedLocalBackend(options: {
+  hostname: string
+  excludePort: number
+  span: number
+  transport: ServiceTransport
+  signal: AbortSignal
+}): Promise<{ serverUrl: string; health: HealthResponse } | undefined> {
+  const candidates: string[] = []
+  for (let offset = 0; offset < options.span; offset += 1) {
+    const port = DEFAULT_LOCAL_BACKEND_PORT + offset
+    if (port === options.excludePort) continue
+    candidates.push(`http://${options.hostname}:${port}`)
+  }
+  if (candidates.length === 0 || options.signal.aborted) return undefined
+
+  const discoveryController = new AbortController()
+  const onParentAbort = () => discoveryController.abort()
+  options.signal.addEventListener('abort', onParentAbort, { once: true })
+
+  try {
+    return await new Promise<{ serverUrl: string; health: HealthResponse } | undefined>(
+      (resolve) => {
+        let settled = false
+        let remaining = candidates.length
+
+        const finish = (match?: { serverUrl: string; health: HealthResponse }) => {
+          if (settled) return
+          settled = true
+          discoveryController.abort()
+          resolve(match)
+        }
+
+        for (const candidateUrl of candidates) {
+          void fetchHealth({
+            baseUrl: candidateUrl,
+            transport: options.transport,
+            signal: discoveryController.signal,
+            timeoutMs: LOCAL_DISCOVERY_TIMEOUT_MS,
+          })
+            .then((health) => {
+              if (health.mode === 'local-service') {
+                finish({ serverUrl: candidateUrl, health })
+                return
+              }
+              remaining -= 1
+              if (remaining === 0) finish(undefined)
+            })
+            .catch(() => {
+              remaining -= 1
+              if (remaining === 0) finish(undefined)
+            })
+        }
+      },
+    )
+  } finally {
+    options.signal.removeEventListener('abort', onParentAbort)
+  }
 }
 
 export interface BackendSessionStore {
@@ -253,11 +344,52 @@ export function createBackendSessionStore(
     activeRequest = controller
 
     try {
-      const health = await fetchHealth({
-        baseUrl: targetUrl,
-        transport,
-        signal: controller.signal,
-      })
+      let resolvedUrl = targetUrl
+      let health: HealthResponse
+      try {
+        health = await fetchHealth({
+          baseUrl: targetUrl,
+          transport,
+          signal: controller.signal,
+        })
+      } catch (primaryError) {
+        if (generation !== currentGen) return false
+        const primaryErrorState = toAppErrorState(
+          primaryError,
+          'network-error',
+          '无法连接后端服务。',
+        )
+        const portSpan = Math.max(
+          1,
+          options.localPortFallbackSpan ?? DEFAULT_LOCAL_BACKEND_PORT_SPAN,
+        )
+        const loopback =
+          options.autoDiscoverLocalPort &&
+          primaryErrorState.code !== 'operation-cancelled' &&
+          !controller.signal.aborted
+            ? parseLoopbackDefaultPortUrl(targetUrl, portSpan)
+            : undefined
+        const canAutoDiscover =
+          loopback !== undefined &&
+          (connectOptions.serverUrl === undefined || loopback.port === DEFAULT_LOCAL_BACKEND_PORT)
+        if (!canAutoDiscover) {
+          throw primaryError
+        }
+        const discovered = await discoverShiftedLocalBackend({
+          hostname: loopback.hostname,
+          excludePort: loopback.port,
+          span: portSpan,
+          transport,
+          signal: controller.signal,
+        })
+        if (generation !== currentGen) return false
+        if (!discovered) {
+          throw primaryError
+        }
+        resolvedUrl = discovered.serverUrl
+        health = discovered.health
+        serverUrl.value = resolvedUrl
+      }
       if (generation !== currentGen) return false
       runtimeMode.value = health.mode
 
@@ -274,7 +406,7 @@ export function createBackendSessionStore(
         return false
       }
 
-      const { client, nextBridge } = buildBridgeForGeneration(currentGen, targetUrl, nextToken)
+      const { client, nextBridge } = buildBridgeForGeneration(currentGen, resolvedUrl, nextToken)
       const nextCovers = createServerPlaylistCoverCache(client)
 
       const snapshot = await nextBridge.hydrate(controller.signal)
@@ -298,7 +430,7 @@ export function createBackendSessionStore(
 
       status.value = 'connected'
       options.configStorage?.write({
-        serverUrl: targetUrl,
+        serverUrl: resolvedUrl,
         ...(options.persistToken && nextToken ? { token: nextToken } : {}),
       })
       refreshLocalImportInspection()

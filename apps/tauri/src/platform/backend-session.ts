@@ -1,11 +1,11 @@
 import {
   createBackendSessionStore,
   createFetchTransport,
+  DEFAULT_LOCAL_BACKEND_URL,
   type BackendConfigStorage,
   type BackendSessionStore,
 } from '@any-music/service-client'
 
-const DEFAULT_TAURI_BACKEND_URL = 'http://127.0.0.1:8787'
 const BACKEND_CONFIG_KEY = 'any-music:tauri:backend-config:v1'
 
 function createTauriConfigStorage(): BackendConfigStorage {
@@ -57,9 +57,10 @@ export function onTauriBackendSessionChanged(listener: () => void): () => void {
 }
 
 export const tauriBackendSession: BackendSessionStore = createBackendSessionStore({
-  defaultServerUrl: DEFAULT_TAURI_BACKEND_URL,
+  defaultServerUrl: DEFAULT_LOCAL_BACKEND_URL,
   allowServerUrlEdit: true,
   persistToken: true,
+  autoDiscoverLocalPort: true,
   transport: createFetchTransport({ clientHeader: 'tauri' }),
   configStorage: createTauriConfigStorage(),
   selectionStorageKey: 'any-music:tauri:backend-selected-accounts:v1',

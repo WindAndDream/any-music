@@ -6,7 +6,10 @@ import {
   BackendAccountRuntime,
   createBackendMediaHttpClient,
   createBackendMusicSources,
+  createBackendSessionStore,
   createServiceApiClient,
+  DEFAULT_LOCAL_BACKEND_URL,
+  type BackendConnectionConfig,
   type ServiceTransport,
   type ServiceTransportResponse,
 } from '../src/index'
@@ -257,5 +260,96 @@ describe('@any-music/service-client', () => {
     } finally {
       scope.stop()
     }
+  })
+
+  it('auto-discovers a shifted local backend port when 8787 is unavailable and ignores non-local targets', async () => {
+    const probedUrls: string[] = []
+    let activeLocalOrigin = 'http://127.0.0.1:8789'
+    const transport: ServiceTransport = {
+      async send(req): Promise<ServiceTransportResponse> {
+        probedUrls.push(req.url)
+        const parsed = new URL(req.url)
+        if (parsed.origin === 'http://127.0.0.1:8788' && parsed.pathname === '/api/v1/health') {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ status: 'ok', mode: 'remote-service', schemaVersion: 4 }),
+          }
+        }
+        if (parsed.origin !== activeLocalOrigin) {
+          throw new Error('ECONNREFUSED')
+        }
+        if (parsed.pathname === '/api/v1/health') {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ status: 'ok', mode: 'local-service', schemaVersion: 4 }),
+          }
+        }
+        if (parsed.pathname === '/api/v1/library') {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json', etag: '"lib-1"' },
+            text: JSON.stringify({
+              schemaVersion: 4,
+              revision: 1,
+              profile: { id: 'web-local', displayName: 'Local' },
+              settings: { historyLimit: 500 },
+              tracks: [],
+              playlists: [],
+              history: [],
+              customTracks: [],
+            }),
+          }
+        }
+        if (parsed.pathname === '/api/v1/namespaces/workbench') {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ namespace: 'workbench', entries: [] }),
+          }
+        }
+        if (parsed.pathname === '/api/v1/accounts') {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ accounts: [] }),
+          }
+        }
+        throw new Error(`Unexpected request: ${req.url}`)
+      },
+    }
+
+    let saved: BackendConnectionConfig | undefined
+    const session = createBackendSessionStore({
+      defaultServerUrl: DEFAULT_LOCAL_BACKEND_URL,
+      autoDiscoverLocalPort: true,
+      localPortFallbackSpan: 5,
+      transport,
+      configStorage: {
+        read: () => saved,
+        write: (config) => {
+          saved = config
+        },
+      },
+    })
+
+    // 1. Default 8787 fails, 8788 is remote-service (must be ignored), 8789 local-service is discovered.
+    expect(await session.connect()).toBe(true)
+    expect(session.serverUrl.value).toBe('http://127.0.0.1:8789')
+    expect(saved?.serverUrl).toBe('http://127.0.0.1:8789')
+
+    // 2. When backend later moves back to 8787, reconnect discovers 8787 again.
+    activeLocalOrigin = 'http://127.0.0.1:8787'
+    expect(await session.connect()).toBe(true)
+    expect(session.serverUrl.value).toBe('http://127.0.0.1:8787')
+    expect(saved?.serverUrl).toBe('http://127.0.0.1:8787')
+
+    // 3. Explicit custom URL must NOT probe the default loopback fallback window.
+    probedUrls.length = 0
+    expect(await session.connect({ serverUrl: 'http://127.0.0.1:9999' })).toBe(false)
+    expect(probedUrls).toEqual(['http://127.0.0.1:9999/api/v1/health'])
+
+    session.dispose()
   })
 })

@@ -106,6 +106,7 @@ export async function bootstrapWebWorkbench(
     defaultServerUrl,
     allowServerUrlEdit: true,
     persistToken: false,
+    autoDiscoverLocalPort: true,
     transport: options.transport,
     configStorage: options.baseUrl ? undefined : createWebConfigStorage(),
     selectionStorageKey: 'any-music:web:selected-accounts:v1',

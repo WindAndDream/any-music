@@ -125,6 +125,9 @@ export {
 } from './platform/backend-account-runtime'
 export {
   createBackendSessionStore,
+  DEFAULT_LOCAL_BACKEND_PORT,
+  DEFAULT_LOCAL_BACKEND_PORT_SPAN,
+  DEFAULT_LOCAL_BACKEND_URL,
   type BackendConfigStorage,
   type BackendConnectionConfig,
   type BackendConnectionStatus,
