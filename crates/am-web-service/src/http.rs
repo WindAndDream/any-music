@@ -1,4 +1,5 @@
 mod accounts;
+mod control;
 mod covers;
 mod extractors;
 mod health;
@@ -35,12 +36,15 @@ use crate::{
     },
 };
 
+pub use control::{LocalControl, LocalStatusPayload, STOP_TOKEN_HEADER};
+
 #[derive(Clone, Default)]
 pub struct ServiceRuntimeOptions {
     pub vault: Option<CredentialVault>,
     pub upstream: AccountUpstreamConfig,
     pub cors_origins: Vec<String>,
     pub userscript_path: Option<PathBuf>,
+    pub local_control: Option<LocalControl>,
 }
 
 #[derive(Clone)]
@@ -90,11 +94,13 @@ pub fn local_api_router_with_options(
 ) -> Router {
     let cors_origins = Arc::new(options.cors_origins.clone());
     let userscript_path = options.userscript_path.clone();
+    let local_control = options.local_control.clone();
     let api = api_routes(IdentityMode::Local, store, options)
         .fallback(|| async { ServiceError::NotFound })
         .layer(middleware::from_fn(response_headers))
         .layer(middleware::from_fn_with_state(cors_origins, cors_layer));
     let router = setup::attach_userscript_setup_routes(api, userscript_path);
+    let router = control::attach_local_control_routes(router, local_control);
     static_files::wrap_local_host_guard(router, port)
 }
 
@@ -110,10 +116,12 @@ pub fn local_workbench_router_with_options(
 ) -> Router {
     let cors_origins = Arc::new(options.cors_origins.clone());
     let userscript_path = options.userscript_path.clone();
+    let local_control = options.local_control.clone();
     let api = api_routes(IdentityMode::Local, store, options)
         .layer(middleware::from_fn(response_headers))
         .layer(middleware::from_fn_with_state(cors_origins, cors_layer));
     let router = setup::attach_userscript_setup_routes(api, userscript_path);
+    let router = control::attach_local_control_routes(router, local_control);
     static_files::attach_local_static_routes(router, port, dist)
 }
 

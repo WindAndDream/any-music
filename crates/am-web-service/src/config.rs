@@ -1,11 +1,15 @@
 use std::{
-    env, fs, io,
+    env,
+    ffi::OsString,
+    fs, io,
     net::{IpAddr, SocketAddr},
     path::{Path, PathBuf},
     time::Duration,
 };
 
 use tokio::net::TcpListener;
+
+use crate::local_runtime::BrowserOpenTarget;
 
 pub const DEFAULT_PORT: u16 = 8787;
 pub const DEFAULT_PORT_FALLBACK_SPAN: u16 = 20;
@@ -24,6 +28,8 @@ pub(crate) const COVER_BODY_LIMIT_BYTES: usize = 512 * 1024;
 pub(crate) const COVER_RETAIN_BODY_LIMIT_BYTES: usize = 128 * 1024;
 pub(crate) const ACCOUNT_BODY_LIMIT_BYTES: usize = 16 * 1024;
 pub(crate) const ACCOUNT_HTTP_BODY_LIMIT_BYTES: usize = 256 * 1024;
+
+const CLI_USAGE: &str = "Usage: am-web-service [--local <web-dist> | --local-api] [--userscript <file>] [--open-web | --open-userscript] | --stop | --preflight [<sqlite-file>]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortPreference {
@@ -50,6 +56,28 @@ impl PortPreference {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalServerConfig {
+    pub port: PortPreference,
+    pub dist: Option<PathBuf>,
+    pub userscript: Option<PathBuf>,
+    pub database: PathBuf,
+    pub open_web: bool,
+    pub open_userscript: bool,
+}
+
+impl LocalServerConfig {
+    pub fn browser_open_target(&self) -> Option<BrowserOpenTarget> {
+        if self.open_web {
+            Some(BrowserOpenTarget::Web)
+        } else if self.open_userscript {
+            Some(BrowserOpenTarget::Userscript)
+        } else {
+            None
+        }
+    }
+}
+
 pub struct RemoteServerConfig {
     pub bind: IpAddr,
     pub port: PortPreference,
@@ -63,53 +91,151 @@ pub struct RemoteServerConfig {
 }
 
 pub enum CliCommand {
-    Preflight {
-        database: PathBuf,
-    },
-    Local {
-        port: PortPreference,
-        dist: PathBuf,
-        database: PathBuf,
-    },
+    Preflight { database: PathBuf },
+    Local(LocalServerConfig),
+    Stop { database: PathBuf },
     Server(RemoteServerConfig),
 }
 
 impl CliCommand {
     pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
-        let args: Vec<_> = env::args_os().skip(1).collect();
-        let preflight_path = match args.as_slice() {
-            [mode] if mode == "--preflight" => Some(local_database_path()?),
-            [mode, database] if mode == "--preflight" => Some(PathBuf::from(database)),
-            _ => None,
-        };
-        if let Some(database) = preflight_path {
-            return Ok(Self::Preflight { database });
-        }
-
+        let args: Vec<OsString> = env::args_os().skip(1).collect();
         let port_env = match env::var("AM_WEB_PORT") {
             Ok(value) => Some(value),
             Err(env::VarError::NotPresent) => None,
             Err(_) => return Err(io::Error::other("Invalid AM_WEB_PORT.").into()),
         };
-        let port = PortPreference::from_env_value(port_env.as_deref())?;
-
-        if let [mode, dist] = args.as_slice()
-            && mode == "--local"
-        {
-            let (dist, database) = validate_local_paths(Path::new(dist))?;
-            return Ok(Self::Local {
-                port,
-                dist,
-                database,
-            });
+        if args.is_empty() {
+            let port = PortPreference::from_env_value(port_env.as_deref())?;
+            return Ok(Self::Server(RemoteServerConfig::from_env(port)?));
         }
-        if !args.is_empty() {
-            return Err(io::Error::other(
-                "Usage: am-web-service [--local <web-dist> | --preflight [<sqlite-file>]]",
-            )
-            .into());
+        Self::parse_non_remote_args(&args, port_env.as_deref(), None)
+    }
+
+    /// Parses CLI arguments for `--preflight`, `--stop`, `--local`, and `--local-api`.
+    /// Passing `database_override` overrides `local_database_path()` for deterministic tests.
+    pub fn parse_non_remote_args(
+        args: &[OsString],
+        port_env: Option<&str>,
+        database_override: Option<&Path>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        if args.is_empty() {
+            return Err(io::Error::other(CLI_USAGE).into());
         }
 
+        let resolve_default_database = || -> io::Result<PathBuf> {
+            match database_override {
+                Some(path) => Ok(path.to_path_buf()),
+                None => local_database_path(),
+            }
+        };
+
+        match args {
+            [mode] if mode == "--preflight" => {
+                return Ok(Self::Preflight {
+                    database: resolve_default_database()?,
+                });
+            }
+            [mode, database] if mode == "--preflight" => {
+                return Ok(Self::Preflight {
+                    database: PathBuf::from(database),
+                });
+            }
+            [mode] if mode == "--stop" => {
+                return Ok(Self::Stop {
+                    database: resolve_default_database()?,
+                });
+            }
+            _ => {}
+        }
+
+        let port = PortPreference::from_env_value(port_env)?;
+        let mut dist_arg: Option<PathBuf> = None;
+        let mut local_api = false;
+        let mut userscript_arg: Option<PathBuf> = None;
+        let mut open_web = false;
+        let mut open_userscript = false;
+
+        let mut index = 0;
+        while index < args.len() {
+            let arg = &args[index];
+            if arg == "--local" {
+                if dist_arg.is_some() || local_api {
+                    return Err(io::Error::other(CLI_USAGE).into());
+                }
+                index += 1;
+                let Some(value) = args.get(index) else {
+                    return Err(io::Error::other(CLI_USAGE).into());
+                };
+                dist_arg = Some(PathBuf::from(value));
+            } else if arg == "--local-api" {
+                if dist_arg.is_some() || local_api {
+                    return Err(io::Error::other(CLI_USAGE).into());
+                }
+                local_api = true;
+            } else if arg == "--userscript" {
+                if userscript_arg.is_some() {
+                    return Err(io::Error::other(CLI_USAGE).into());
+                }
+                index += 1;
+                let Some(value) = args.get(index) else {
+                    return Err(io::Error::other(CLI_USAGE).into());
+                };
+                userscript_arg = Some(PathBuf::from(value));
+            } else if arg == "--open-web" {
+                open_web = true;
+            } else if arg == "--open-userscript" {
+                open_userscript = true;
+            } else {
+                return Err(io::Error::other(CLI_USAGE).into());
+            }
+            index += 1;
+        }
+
+        if dist_arg.is_none() && !local_api {
+            return Err(io::Error::other(CLI_USAGE).into());
+        }
+        if open_web && open_userscript {
+            return Err(
+                io::Error::other("Cannot combine --open-web and --open-userscript.").into(),
+            );
+        }
+        if open_web && dist_arg.is_none() {
+            return Err(io::Error::other("--open-web requires --local <web-dist>.").into());
+        }
+        if open_userscript && userscript_arg.is_none() {
+            return Err(io::Error::other("--open-userscript requires --userscript <file>.").into());
+        }
+
+        let default_database = resolve_default_database()?;
+        let (dist, database) = match dist_arg {
+            Some(dist_path) => {
+                let (canonical_dist, db) = validate_local_paths(&dist_path, default_database)?;
+                (Some(canonical_dist), db)
+            }
+            None => {
+                ensure_database_parent(&default_database)?;
+                (None, default_database)
+            }
+        };
+        let userscript = match userscript_arg {
+            Some(path) => Some(validate_userscript_path(&path)?),
+            None => None,
+        };
+
+        Ok(Self::Local(LocalServerConfig {
+            port,
+            dist,
+            userscript,
+            database,
+            open_web,
+            open_userscript,
+        }))
+    }
+}
+
+impl RemoteServerConfig {
+    fn from_env(port: PortPreference) -> Result<Self, Box<dyn std::error::Error>> {
         let bind: IpAddr = env::var("AM_WEB_BIND")
             .unwrap_or_else(|_| "127.0.0.1".into())
             .parse()?;
@@ -128,7 +254,7 @@ impl CliCommand {
             .filter(|v| !v.is_empty())
             .map(str::to_owned)
             .collect();
-        Ok(Self::Server(RemoteServerConfig {
+        Ok(Self {
             bind,
             port,
             issuer,
@@ -138,7 +264,7 @@ impl CliCommand {
             database,
             credential_key_file,
             cors_origins,
-        }))
+        })
     }
 }
 
@@ -154,20 +280,24 @@ pub fn local_database_path() -> io::Result<PathBuf> {
         .join("playlists.sqlite3"))
 }
 
-fn validate_local_paths(dist: &Path) -> io::Result<(PathBuf, PathBuf)> {
+fn ensure_database_parent(database: &Path) -> io::Result<PathBuf> {
+    let parent = database
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(parent)?;
+    parent.canonicalize()
+}
+
+fn validate_local_paths(dist: &Path, database: PathBuf) -> io::Result<(PathBuf, PathBuf)> {
     if !dist.join("index.html").is_file() || !dist.join("assets").is_dir() {
         return Err(io::Error::other(
             "Web build not found. Run pnpm build:web first.",
         ));
     }
     let dist = dist.canonicalize()?;
-    let database = local_database_path()?;
-    let parent = database
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    fs::create_dir_all(parent)?;
-    if parent.canonicalize()?.starts_with(&dist)
+    let canonical_parent = ensure_database_parent(&database)?;
+    if canonical_parent.starts_with(&dist)
         || database
             .canonicalize()
             .is_ok_and(|path| path.starts_with(&dist))
@@ -177,6 +307,13 @@ fn validate_local_paths(dist: &Path) -> io::Result<(PathBuf, PathBuf)> {
         ));
     }
     Ok((dist, database))
+}
+
+fn validate_userscript_path(path: &Path) -> io::Result<PathBuf> {
+    if !path.is_file() {
+        return Err(io::Error::other("Userscript file not found."));
+    }
+    path.canonicalize()
 }
 
 fn required_env(name: &str) -> io::Result<String> {

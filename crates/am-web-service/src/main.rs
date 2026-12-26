@@ -1,9 +1,11 @@
-use std::{io, net::Ipv4Addr};
+use std::io::{self, Write};
 
 use am_web_service::{
     CredentialVault, IdentityResolver, ServiceRuntimeOptions, SqliteStore,
     config::{CliCommand, PortPreference, RemoteServerConfig, bind_listener},
-    inspect_local_playlists, local_workbench_router_with_options, playlist_router_with_options,
+    inspect_local_playlists,
+    local_runtime::{StopOutcome, run_local_service, stop_local_service},
+    playlist_router_with_options,
 };
 
 #[tokio::main]
@@ -16,11 +18,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             Ok(())
         }
-        CliCommand::Local {
-            port,
-            dist,
-            database,
-        } => run_local(port, &dist, &database).await,
+        CliCommand::Local(config) => {
+            let _ = run_local_service(&config, shutdown()).await?;
+            Ok(())
+        }
+        CliCommand::Stop { database } => match stop_local_service(&database).await? {
+            StopOutcome::Stopped { url, .. } => {
+                println!("Stopped Any Music local backend at {url}/.");
+                let _ = io::stdout().flush();
+                Ok(())
+            }
+            StopOutcome::NotRunning => {
+                println!("Any Music local backend is not running.");
+                let _ = io::stdout().flush();
+                Ok(())
+            }
+        },
         CliCommand::Server(config) => run_remote(config).await,
     }
 }
@@ -45,6 +58,7 @@ async fn run_remote(config: RemoteServerConfig) -> Result<(), Box<dyn std::error
         eprintln!("Port {start} is unavailable; switched to http://{addr}/.");
     }
     println!("Any Music backend service is listening on http://{addr}/.");
+    let _ = io::stdout().flush();
     let router = playlist_router_with_options(
         identity,
         store,
@@ -53,32 +67,6 @@ async fn run_remote(config: RemoteServerConfig) -> Result<(), Box<dyn std::error
             cors_origins: config.cors_origins,
             ..Default::default()
         },
-    );
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown())
-        .await?;
-    Ok(())
-}
-
-async fn run_local(
-    port: PortPreference,
-    dist: &std::path::Path,
-    database: &std::path::Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let (listener, addr) = bind_listener(Ipv4Addr::LOCALHOST.into(), port).await?;
-    let actual_port = addr.port();
-    let store = open_database(database)?;
-    if let PortPreference::DefaultWithFallback { start, .. } = port
-        && actual_port != start
-    {
-        eprintln!("Port {start} is unavailable; switched to http://127.0.0.1:{actual_port}/.");
-    }
-    println!("Any Music local backend is available at http://127.0.0.1:{actual_port}/");
-    let router = local_workbench_router_with_options(
-        actual_port,
-        dist,
-        store,
-        ServiceRuntimeOptions::default(),
     );
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
