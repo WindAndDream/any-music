@@ -24,7 +24,7 @@ Web 端通过 `@any-music/service-client`（`createBackendMusicSources`、`Backe
 ## 本机运行与 SQLite
 
 1. 在仓库根目录运行 `pnpm build:web` 和 `pnpm start:web:local`。
-2. 用浏览器打开 `http://127.0.0.1:8787/`，`/` 直接跳转至 `/index.html`，挂载由本机 SQLite 驱动的完整 Classic 工作台。篡改猴端（`apps/userscript`）与桌面端（`apps/tauri`）默认同样连接 `http://127.0.0.1:8787`，三端共享同一份资料库、歌单、标签、封面与 B 站／网易云账号。
+2. 用浏览器打开终端打印的地址（默认 `http://127.0.0.1:8787/`）。若未显式设置 `AM_WEB_PORT` 且 `8787` 被占用，`am-web-service` 会自动在 `8787..=8806` 范围内顺延尝试可用端口（全部被占时回退至系统分配的空闲端口），并同步以实际绑定端口做 `Host` 校验。`/` 直接跳转至 `/index.html`，挂载由本机 SQLite 驱动的完整 Classic 工作台。篡改猴端（`apps/userscript`）与桌面端（`apps/tauri`）默认连接 `http://127.0.0.1:8787`，在 `8787` 不可用时也会自动顺延探测 `8787..=8806` 上的 `local-service`，三端共享同一份资料库、歌单、标签、封面与 B 站／网易云账号。
 3. 在启动终端按 `Ctrl+C` 优雅停止服务（关闭读连接并执行 `PRAGMA wal_checkpoint(TRUNCATE)`）。再次使用同一数据库文件启动即可恢复全部数据。
 
 本机服务只监听 `127.0.0.1`，严格校验 `Host` 头（`127.0.0.1:<port>` 或 `localhost:<port>`），并接收以下三类客户端请求：
@@ -68,6 +68,6 @@ Web 端通过 `@any-music/service-client`（`createBackendMusicSources`、`Backe
 | `AM_WEB_DATABASE_FILE`        | 服务私有持久化目录中的文件                                                                                                                                                                                                 |
 | `AM_WEB_CREDENTIAL_KEY_FILE`  | 可选，32 字节 ChaCha20-Poly1305 凭证主密钥文件路径（默认 `<db_dir>/credential.key`）                                                                                                                                       |
 | `AM_WEB_CORS_ORIGINS`         | 可选，逗号分隔的跨域来源白名单（供 Tauri 桌面端等跨域客户端连接公网后端）                                                                                                                                                  |
-| `AM_WEB_BIND`、`AM_WEB_PORT`  | 监听地址和端口，默认 `127.0.0.1:8787`                                                                                                                                                                                      |
+| `AM_WEB_BIND`、`AM_WEB_PORT`  | 监听地址和端口，默认 `127.0.0.1:8787`（未设置 `AM_WEB_PORT` 时若端口被占用会自动顺延尝试 `8787..=8806`，全占用时回退至系统分配端口；显式设为 `0` 直接由系统分配动态端口，设为非零端口则严格绑定）                          |
 
 完整 Classic 工作台会话需要 `library:read`（写入与账号管理需要 `library:write`）。只操作歌单的窄权限客户端仍可仅授予 `playlists:read`、`playlists:create` 或 `playlists:write`。参见[统一 Rust 后端验收](../变更/验收/2026/12/统一Rust后端服务.md)与 [Web 端前后端架构拆分验收](../变更/验收/2026/12/Web端前后端架构拆分.md)。
