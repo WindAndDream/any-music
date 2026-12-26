@@ -37,7 +37,7 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Write a local runtime state file (PID, bound URL, local stop token) under the service data directory so repeated launches reuse the running instance instead of spawning duplicates.
   - Support CLI flags for portable scripts: `--local-api`, `--userscript <path>`, `--open-web`, `--open-userscript`, and `--stop` (authenticated local loopback shutdown endpoint or clean signal).
   - Add Rust unit/integration tests covering API-only router, setup routes, single-instance reuse, and `--stop`.
-- [ ] **1.3 Upgrade `packages/service-client` persistence and startup error classification**:
+- [x] **1.3 Upgrade `packages/service-client` persistence and startup error classification**:
   - Persist explicit endpoint/mode intent (`managed-local` vs `custom` URL) in `BackendSessionStore` so a temporarily unreachable cloud endpoint is preserved across restarts instead of silently falling back to localhost.
   - Support optional `rememberToken` opt-in on Web in `BackendConnectionPanel.vue` and `apps/web/src/app/mount-workbench.ts`.
   - Classify startup failure reasons (unreachable / local backend stopped / auth expired 401 / invalid non-Any-Music endpoint / timeout) with the failing URL included in a structured `startupAlert` state.
@@ -94,4 +94,4 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Run portable archive scripts to start Web on dynamic port, stop backend cleanly, and test `/setup/userscript` in a browser with and without Tampermonkey installed.
   - Verify Android build connects to in-process local backend on loopback.
 
-Next: implement 1.3 in `packages/service-client` (endpoint/mode persistence, optional Web token remember opt-in, and structured startup error classification).
+Next: implement 1.4 to wire the unified top-of-screen startup failure alert across `apps/tauri`, `apps/web`, and `apps/userscript`.
