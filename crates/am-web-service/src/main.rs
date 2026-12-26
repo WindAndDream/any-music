@@ -1,14 +1,10 @@
-use std::{
-    io,
-    net::{Ipv4Addr, SocketAddr},
-};
+use std::{io, net::Ipv4Addr};
 
 use am_web_service::{
     CredentialVault, IdentityResolver, ServiceRuntimeOptions, SqliteStore,
-    config::{CliCommand, RemoteServerConfig},
+    config::{CliCommand, PortPreference, RemoteServerConfig, bind_listener},
     inspect_local_playlists, local_workbench_router_with_options, playlist_router_with_options,
 };
-use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -42,8 +38,13 @@ async fn run_remote(config: RemoteServerConfig) -> Result<(), Box<dyn std::error
         Some(path) => Some(CredentialVault::load_key_file(path)?),
         None => None,
     };
-    let listener = TcpListener::bind(SocketAddr::new(config.bind, config.port)).await?;
-    println!("Any Music backend service is listening.");
+    let (listener, addr) = bind_listener(config.bind, config.port).await?;
+    if let PortPreference::DefaultWithFallback { start, .. } = config.port
+        && addr.port() != start
+    {
+        eprintln!("Port {start} is unavailable; switched to http://{addr}/.");
+    }
+    println!("Any Music backend service is listening on http://{addr}/.");
     let router = playlist_router_with_options(
         identity,
         store,
@@ -60,15 +61,25 @@ async fn run_remote(config: RemoteServerConfig) -> Result<(), Box<dyn std::error
 }
 
 async fn run_local(
-    port: u16,
+    port: PortPreference,
     dist: &std::path::Path,
     database: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
+    let (listener, addr) = bind_listener(Ipv4Addr::LOCALHOST.into(), port).await?;
+    let actual_port = addr.port();
     let store = open_database(database)?;
-    println!("Any Music local backend is available at http://127.0.0.1:{port}/");
-    let router =
-        local_workbench_router_with_options(port, dist, store, ServiceRuntimeOptions::default());
+    if let PortPreference::DefaultWithFallback { start, .. } = port
+        && actual_port != start
+    {
+        eprintln!("Port {start} is unavailable; switched to http://127.0.0.1:{actual_port}/.");
+    }
+    println!("Any Music local backend is available at http://127.0.0.1:{actual_port}/");
+    let router = local_workbench_router_with_options(
+        actual_port,
+        dist,
+        store,
+        ServiceRuntimeOptions::default(),
+    );
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
         .await?;

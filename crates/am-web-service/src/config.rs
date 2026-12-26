@@ -1,11 +1,14 @@
 use std::{
     env, fs, io,
-    net::IpAddr,
+    net::{IpAddr, SocketAddr},
     path::{Path, PathBuf},
     time::Duration,
 };
 
-pub(crate) const DEFAULT_PORT: u16 = 8787;
+use tokio::net::TcpListener;
+
+pub const DEFAULT_PORT: u16 = 8787;
+pub const DEFAULT_PORT_FALLBACK_SPAN: u16 = 20;
 pub(crate) const DEFAULT_READ_POOL_SIZE: usize = 4;
 pub(crate) const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const STORE_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -22,9 +25,34 @@ pub(crate) const COVER_RETAIN_BODY_LIMIT_BYTES: usize = 128 * 1024;
 pub(crate) const ACCOUNT_BODY_LIMIT_BYTES: usize = 16 * 1024;
 pub(crate) const ACCOUNT_HTTP_BODY_LIMIT_BYTES: usize = 256 * 1024;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortPreference {
+    /// Used when `AM_WEB_PORT` is unset: tries `start..start+span` sequentially when
+    /// ports are unavailable, then falls back to an OS-assigned port (`0`).
+    DefaultWithFallback { start: u16, span: u16 },
+    /// Used when `AM_WEB_PORT` is explicitly set. Non-zero binds strictly without
+    /// shifting; `0` asks the OS for any available ephemeral port.
+    Explicit(u16),
+}
+
+impl PortPreference {
+    pub fn from_env_value(value: Option<&str>) -> Result<Self, io::Error> {
+        match value.map(str::trim).filter(|raw| !raw.is_empty()) {
+            None => Ok(Self::DefaultWithFallback {
+                start: DEFAULT_PORT,
+                span: DEFAULT_PORT_FALLBACK_SPAN,
+            }),
+            Some(raw) => raw
+                .parse::<u16>()
+                .map(Self::Explicit)
+                .map_err(|_| io::Error::other("Invalid AM_WEB_PORT.")),
+        }
+    }
+}
+
 pub struct RemoteServerConfig {
     pub bind: IpAddr,
-    pub port: u16,
+    pub port: PortPreference,
     pub issuer: String,
     pub audience: String,
     pub public_key: Vec<u8>,
@@ -39,7 +67,7 @@ pub enum CliCommand {
         database: PathBuf,
     },
     Local {
-        port: u16,
+        port: PortPreference,
         dist: PathBuf,
         database: PathBuf,
     },
@@ -58,12 +86,12 @@ impl CliCommand {
             return Ok(Self::Preflight { database });
         }
 
-        let port: u16 = env::var("AM_WEB_PORT")
-            .unwrap_or_else(|_| DEFAULT_PORT.to_string())
-            .parse()?;
-        if port == 0 {
-            return Err(io::Error::other("Invalid AM_WEB_PORT.").into());
-        }
+        let port_env = match env::var("AM_WEB_PORT") {
+            Ok(value) => Some(value),
+            Err(env::VarError::NotPresent) => None,
+            Err(_) => return Err(io::Error::other("Invalid AM_WEB_PORT.").into()),
+        };
+        let port = PortPreference::from_env_value(port_env.as_deref())?;
 
         if let [mode, dist] = args.as_slice()
             && mode == "--local"
@@ -156,4 +184,47 @@ fn required_env(name: &str) -> io::Result<String> {
         .ok()
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| io::Error::other(format!("Missing {name}.")))
+}
+
+fn is_port_unavailable(error: &io::Error, port: u16) -> bool {
+    match error.kind() {
+        io::ErrorKind::AddrInUse => true,
+        #[cfg(windows)]
+        io::ErrorKind::PermissionDenied if port >= 1024 => true,
+        _ => false,
+    }
+}
+
+pub async fn bind_listener(
+    bind: IpAddr,
+    preference: PortPreference,
+) -> io::Result<(TcpListener, SocketAddr)> {
+    match preference {
+        PortPreference::Explicit(port) => {
+            let listener = TcpListener::bind(SocketAddr::new(bind, port)).await?;
+            let addr = listener.local_addr()?;
+            Ok((listener, addr))
+        }
+        PortPreference::DefaultWithFallback { start, span } => {
+            for offset in 0..span {
+                let Some(candidate) = start.checked_add(offset) else {
+                    break;
+                };
+                if candidate == 0 {
+                    continue;
+                }
+                match TcpListener::bind(SocketAddr::new(bind, candidate)).await {
+                    Ok(listener) => {
+                        let addr = listener.local_addr()?;
+                        return Ok((listener, addr));
+                    }
+                    Err(error) if is_port_unavailable(&error, candidate) => continue,
+                    Err(error) => return Err(error),
+                }
+            }
+            let listener = TcpListener::bind(SocketAddr::new(bind, 0)).await?;
+            let addr = listener.local_addr()?;
+            Ok((listener, addr))
+        }
+    }
 }
