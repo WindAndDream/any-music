@@ -6,6 +6,7 @@ import {
   createBackendSessionStore,
   DEFAULT_LOCAL_BACKEND_URL,
   LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
+  parseBackendConnectionConfig,
   type BackendConfigStorage,
   type BackendSessionStore,
 } from '@any-music/service-client'
@@ -26,18 +27,7 @@ function createGmConfigStorage(): BackendConfigStorage {
   return {
     read() {
       try {
-        const raw = GM_getValue<unknown>(BACKEND_CONFIG_KEY)
-        if (raw && typeof raw === 'object' && 'serverUrl' in raw) {
-          const record = raw as { serverUrl?: unknown; token?: unknown }
-          if (typeof record.serverUrl === 'string' && record.serverUrl.trim()) {
-            return {
-              serverUrl: record.serverUrl.trim(),
-              ...(typeof record.token === 'string' && record.token.trim()
-                ? { token: record.token.trim() }
-                : {}),
-            }
-          }
-        }
+        return parseBackendConnectionConfig(GM_getValue<unknown>(BACKEND_CONFIG_KEY))
       } catch {
         /* ignore malformed GM backend config */
       }
@@ -47,6 +37,7 @@ function createGmConfigStorage(): BackendConfigStorage {
       try {
         GM_setValue(BACKEND_CONFIG_KEY, {
           serverUrl: config.serverUrl,
+          ...(config.mode ? { mode: config.mode } : {}),
           ...(config.token ? { token: config.token } : {}),
         })
       } catch {

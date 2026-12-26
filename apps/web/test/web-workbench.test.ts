@@ -1,7 +1,12 @@
+import { AppError } from '@any-music/core'
 import type { ServiceTransport, ServiceTransportResponse } from '@any-music/service-client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { bootstrapWebWorkbench, type WebWorkbenchHandle } from '../src/app/mount-workbench'
+import {
+  bootstrapWebWorkbench,
+  createWebConfigStorage,
+  type WebWorkbenchHandle,
+} from '../src/app/mount-workbench'
 
 let handle: WebWorkbenchHandle | undefined
 
@@ -181,5 +186,54 @@ describe('Web unified backend workbench', () => {
     expect(shadowRoot).toBeInstanceOf(ShadowRoot)
     expect((shadowRoot as ShadowRoot).querySelector('style')).not.toBeNull()
     expect(collectDeepText(root)).toContain('添加并登录')
+  })
+
+  it('persists Web endpoint mode and opt-in remembered token across restarts', async () => {
+    const storage = createWebConfigStorage()
+    storage.write({
+      serverUrl: 'https://cloud.example.com',
+      mode: 'custom',
+      rememberToken: false,
+      token: 'must-not-be-stored',
+    })
+    expect(storage.read()).toEqual({
+      serverUrl: 'https://cloud.example.com',
+      mode: 'custom',
+      rememberToken: false,
+    })
+
+    const root = document.createElement('div')
+    document.body.append(root)
+    const unreachableTransport: ServiceTransport = {
+      async send(): Promise<ServiceTransportResponse> {
+        throw new AppError('network-error', 'Failed to fetch')
+      },
+    }
+
+    handle = await bootstrapWebWorkbench(root, {
+      baseUrl: 'http://127.0.0.1:8787/',
+      transport: unreachableTransport,
+      configStorage: storage,
+    })
+
+    expect(handle.session.allowRememberTokenToggle).toBe(true)
+    expect(handle.session.serverUrl.value).toBe('https://cloud.example.com')
+    expect(handle.session.endpointMode.value).toBe('custom')
+    expect(handle.session.startupAlert.value).toMatchObject({
+      reason: 'unreachable',
+      targetUrl: 'https://cloud.example.com',
+    })
+
+    await handle.session.connect({
+      serverUrl: 'https://cloud.example.com',
+      token: 'remembered-web-token',
+      rememberToken: true,
+    })
+    expect(storage.read()).toEqual({
+      serverUrl: 'https://cloud.example.com',
+      mode: 'custom',
+      rememberToken: true,
+      token: 'remembered-web-token',
+    })
   })
 })

@@ -124,15 +124,22 @@ export {
   type BackendAccountSelectionStorage,
 } from './platform/backend-account-runtime'
 export {
+  classifyBackendConnectionFailure,
   createBackendSessionStore,
   DEFAULT_LOCAL_BACKEND_PORT,
   DEFAULT_LOCAL_BACKEND_PORT_SPAN,
   DEFAULT_LOCAL_BACKEND_URL,
+  isBackendEndpointMode,
+  parseBackendConnectionConfig,
   type BackendConfigStorage,
+  type BackendConnectOptions,
   type BackendConnectionConfig,
   type BackendConnectionStatus,
+  type BackendEndpointMode,
   type BackendSessionStore,
   type BackendSessionStoreOptions,
+  type BackendStartupAlert,
+  type BackendStartupFailureReason,
 } from './platform/backend-session-store'
 export {
   BACKEND_SOURCE_PLATFORMS,

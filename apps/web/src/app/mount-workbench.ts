@@ -1,6 +1,7 @@
 import {
   createBackendSessionStore,
   LOCAL_MUSIC_LIBRARY_STORAGE_KEY,
+  parseBackendConnectionConfig,
   type BackendConfigStorage,
   type BackendSessionStore,
   type ServiceTransport,
@@ -14,17 +15,15 @@ import { webStorage } from '../platform/web-storage'
 
 const BACKEND_CONFIG_KEY = 'any-music:web:backend-config:v1'
 
-function createWebConfigStorage(): BackendConfigStorage {
+export function createWebConfigStorage(): BackendConfigStorage {
   return {
     read() {
       try {
         const raw = localStorage.getItem(BACKEND_CONFIG_KEY)
         if (!raw) return undefined
-        const parsed = JSON.parse(raw) as unknown
-        if (parsed && typeof parsed === 'object' && 'serverUrl' in parsed) {
-          const url = (parsed as { serverUrl?: unknown }).serverUrl
-          if (typeof url === 'string' && url.trim()) return { serverUrl: url.trim() }
-        }
+        return parseBackendConnectionConfig(JSON.parse(raw), {
+          requireRememberTokenForToken: true,
+        })
       } catch {
         /* ignore malformed saved backend config */
       }
@@ -32,7 +31,15 @@ function createWebConfigStorage(): BackendConfigStorage {
     },
     write(config) {
       try {
-        localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify({ serverUrl: config.serverUrl }))
+        localStorage.setItem(
+          BACKEND_CONFIG_KEY,
+          JSON.stringify({
+            serverUrl: config.serverUrl,
+            ...(config.mode ? { mode: config.mode } : {}),
+            ...(config.rememberToken !== undefined ? { rememberToken: config.rememberToken } : {}),
+            ...(config.rememberToken && config.token ? { token: config.token } : {}),
+          }),
+        )
       } catch {
         /* ignore storage quota failures */
       }
@@ -48,6 +55,7 @@ export interface MountWebWorkbenchOptions {
 export interface BootstrapWebWorkbenchOptions {
   baseUrl?: string | URL
   transport?: ServiceTransport
+  configStorage?: BackendConfigStorage
   autoOpenConnection?: boolean
   autoConnect?: boolean
 }
@@ -106,9 +114,11 @@ export async function bootstrapWebWorkbench(
     defaultServerUrl,
     allowServerUrlEdit: true,
     persistToken: false,
+    allowRememberTokenToggle: true,
     autoDiscoverLocalPort: true,
     transport: options.transport,
-    configStorage: options.baseUrl ? undefined : createWebConfigStorage(),
+    configStorage:
+      options.configStorage ?? (options.baseUrl ? undefined : createWebConfigStorage()),
     selectionStorageKey: 'any-music:web:selected-accounts:v1',
     readImportableLocalLibrary: () => webStorage.read<unknown>(LOCAL_MUSIC_LIBRARY_STORAGE_KEY),
     onSessionChanged() {

@@ -186,7 +186,7 @@ function decodeErrorResponse(
   }
   if (status === 401) throw new AppError('not-authenticated')
   if (status === 403) throw new AppError('access-denied')
-  if (status === 404) throw new AppError('not-found')
+  if (status === 404 || status === 405) throw new AppError('not-found')
   throw new AppError(
     status === 409 ? 'conflict' : status === 503 ? 'rate-limited' : 'network-error',
   )
@@ -284,7 +284,7 @@ export function createServiceApiClient(config: ServiceApiClientConfig = {}): Ser
       if (response.status < 200 || response.status >= 300) {
         decodeErrorResponse(response.status, response.headers, response.text)
       }
-      throw new AppError('network-error', '服务端未返回 JSON 响应，请检查服务地址。')
+      throw new AppError('invalid-response', '服务端未返回 JSON 响应，请检查服务地址。')
     }
     if (response.status < 200 || response.status >= 300) {
       decodeErrorResponse(response.status, response.headers, response.text)

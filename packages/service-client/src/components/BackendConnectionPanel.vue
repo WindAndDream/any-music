@@ -11,13 +11,22 @@ const props = defineProps<{
 
 const urlDraft = shallowRef(props.session.serverUrl.value)
 const tokenDraft = shallowRef('')
+const rememberTokenDraft = shallowRef(props.session.rememberToken.value)
 const urlInputId = useId()
 const tokenInputId = useId()
+const rememberTokenInputId = useId()
 
 watch(
   () => props.session.serverUrl.value,
   (next) => {
     urlDraft.value = next
+  },
+)
+
+watch(
+  () => props.session.rememberToken.value,
+  (next) => {
+    rememberTokenDraft.value = next
   },
 )
 
@@ -30,10 +39,21 @@ const statusLabel = computed(() => {
   return '未连接'
 })
 
+const tokenPlaceholder = computed(() =>
+  props.session.hasSavedToken.value
+    ? '已记住访问令牌；留空将继续沿用，输入新值可覆盖'
+    : '本机模式留空；公网部署填入 RS256 Bearer Token',
+)
+
+const errorMessage = computed(
+  () => props.session.startupAlert.value?.message || props.session.syncErrorMessage.value,
+)
+
 async function handleConnect(): Promise<void> {
   const ok = await props.session.connect({
     serverUrl: urlDraft.value,
     token: tokenDraft.value.trim() || undefined,
+    ...(props.session.allowRememberTokenToggle ? { rememberToken: rememberTokenDraft.value } : {}),
   })
   if (ok) tokenDraft.value = ''
 }
@@ -100,9 +120,24 @@ async function handleConnect(): Promise<void> {
             type="password"
             autocomplete="off"
             spellcheck="false"
-            placeholder="本机模式留空；公网部署填入 RS256 Bearer Token"
+            :placeholder="tokenPlaceholder"
             :disabled="props.session.busy.value"
           />
+        </label>
+
+        <label
+          v-if="props.session.allowRememberTokenToggle"
+          :for="rememberTokenInputId"
+          class="backend-connection__checkbox"
+        >
+          <input
+            :id="rememberTokenInputId"
+            v-model="rememberTokenDraft"
+            type="checkbox"
+            class="backend-connection__checkbox-input"
+            :disabled="props.session.busy.value"
+          />
+          <span>记住访问令牌（保存在当前浏览器本地存储，仅建议在可信设备开启）</span>
         </label>
 
         <div class="backend-connection__actions">
@@ -135,11 +170,11 @@ async function handleConnect(): Promise<void> {
       </form>
 
       <p
-        v-if="props.session.syncErrorMessage.value"
+        v-if="errorMessage"
         class="backend-connection__notice backend-connection__notice--error"
         role="alert"
       >
-        {{ props.session.syncErrorMessage.value }}
+        {{ errorMessage }}
       </p>
       <p
         v-else-if="props.session.noticeMessage.value"
@@ -260,6 +295,20 @@ async function handleConnect(): Promise<void> {
   background: var(--am-color-background);
   color: var(--am-color-text);
   font: inherit;
+}
+.backend-connection__checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--am-space-2);
+  color: var(--am-color-text-secondary);
+  font-size: var(--am-font-size-xs);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.backend-connection__checkbox-input {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+  accent-color: var(--am-color-primary);
 }
 .backend-connection__actions {
   display: flex;

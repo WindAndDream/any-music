@@ -2,6 +2,7 @@ import {
   createBackendSessionStore,
   createFetchTransport,
   DEFAULT_LOCAL_BACKEND_URL,
+  parseBackendConnectionConfig,
   type BackendConfigStorage,
   type BackendSessionStore,
 } from '@any-music/service-client'
@@ -15,18 +16,7 @@ function createTauriConfigStorage(): BackendConfigStorage {
         if (typeof localStorage === 'undefined') return undefined
         const raw = localStorage.getItem(BACKEND_CONFIG_KEY)
         if (!raw) return undefined
-        const parsed = JSON.parse(raw) as unknown
-        if (parsed && typeof parsed === 'object' && 'serverUrl' in parsed) {
-          const record = parsed as { serverUrl?: unknown; token?: unknown }
-          if (typeof record.serverUrl === 'string' && record.serverUrl.trim()) {
-            return {
-              serverUrl: record.serverUrl.trim(),
-              ...(typeof record.token === 'string' && record.token.trim()
-                ? { token: record.token.trim() }
-                : {}),
-            }
-          }
-        }
+        return parseBackendConnectionConfig(JSON.parse(raw))
       } catch {
         /* ignore malformed saved config */
       }
@@ -39,6 +29,7 @@ function createTauriConfigStorage(): BackendConfigStorage {
           BACKEND_CONFIG_KEY,
           JSON.stringify({
             serverUrl: config.serverUrl,
+            ...(config.mode ? { mode: config.mode } : {}),
             ...(config.token ? { token: config.token } : {}),
           }),
         )

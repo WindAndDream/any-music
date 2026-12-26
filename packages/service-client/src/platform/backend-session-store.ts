@@ -33,9 +33,36 @@ const LOCAL_DISCOVERY_TIMEOUT_MS = 600
 
 export type BackendConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
+export type BackendEndpointMode = 'managed-local' | 'custom'
+
+export type BackendStartupFailureReason =
+  | 'local-backend-stopped'
+  | 'unreachable'
+  | 'auth-expired'
+  | 'invalid-endpoint'
+  | 'timeout'
+
+export interface BackendStartupAlert {
+  reason: BackendStartupFailureReason
+  targetUrl: string
+  endpointMode: BackendEndpointMode
+  title: string
+  message: string
+  error: AppErrorState
+}
+
 export interface BackendConnectionConfig {
   serverUrl: string
+  mode?: BackendEndpointMode
   token?: string
+  rememberToken?: boolean
+}
+
+export interface BackendConnectOptions {
+  serverUrl?: string
+  token?: string
+  mode?: BackendEndpointMode
+  rememberToken?: boolean
 }
 
 export interface BackendConfigStorage {
@@ -45,8 +72,10 @@ export interface BackendConfigStorage {
 
 export interface BackendSessionStoreOptions {
   defaultServerUrl: string
+  defaultEndpointMode?: BackendEndpointMode
   allowServerUrlEdit?: boolean
   persistToken?: boolean
+  allowRememberTokenToggle?: boolean
   autoDiscoverLocalPort?: boolean
   localPortFallbackSpan?: number
   transport?: ServiceTransport
@@ -54,6 +83,60 @@ export interface BackendSessionStoreOptions {
   selectionStorageKey?: string
   readImportableLocalLibrary?: () => unknown
   onSessionChanged?: () => void
+}
+
+export function isBackendEndpointMode(value: unknown): value is BackendEndpointMode {
+  return value === 'managed-local' || value === 'custom'
+}
+
+export function parseBackendConnectionConfig(
+  raw: unknown,
+  options: { requireRememberTokenForToken?: boolean } = {},
+): BackendConnectionConfig | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as {
+    serverUrl?: unknown
+    mode?: unknown
+    token?: unknown
+    rememberToken?: unknown
+  }
+  if (typeof record.serverUrl !== 'string' || !record.serverUrl.trim()) return undefined
+
+  const mode = isBackendEndpointMode(record.mode) ? record.mode : undefined
+  const rememberToken = typeof record.rememberToken === 'boolean' ? record.rememberToken : undefined
+  const rawToken =
+    typeof record.token === 'string' && record.token.trim() ? record.token.trim() : undefined
+  const token =
+    options.requireRememberTokenForToken && rememberToken !== true ? undefined : rawToken
+
+  return {
+    serverUrl: record.serverUrl.trim(),
+    ...(mode ? { mode } : {}),
+    ...(rememberToken !== undefined ? { rememberToken } : {}),
+    ...(token ? { token } : {}),
+  }
+}
+
+function isLoopbackUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    return (
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '[::1]' ||
+      parsed.hostname === '::1'
+    )
+  } catch {
+    return false
+  }
+}
+
+function urlsShareOrigin(left: string, right: string): boolean {
+  try {
+    return new URL(left).origin === new URL(right).origin
+  } catch {
+    return false
+  }
 }
 
 function parseLoopbackDefaultPortUrl(
@@ -77,6 +160,100 @@ function parseLoopbackDefaultPortUrl(
     return { hostname: parsed.hostname, port }
   } catch {
     return undefined
+  }
+}
+
+function inferBackendEndpointMode(rawUrl: string, portSpan: number): BackendEndpointMode {
+  return parseLoopbackDefaultPortUrl(rawUrl, portSpan) ? 'managed-local' : 'custom'
+}
+
+export function classifyBackendConnectionFailure(input: {
+  error: AppErrorState
+  targetUrl: string
+  endpointMode: BackendEndpointMode
+  stage: 'validate' | 'health' | 'auth' | 'hydrate'
+  missingToken?: boolean
+}): BackendStartupAlert {
+  const targetUrl = input.targetUrl.trim()
+  const { error, endpointMode, stage } = input
+
+  if (stage === 'validate' || error.code === 'invalid-input' || error.code === 'unsupported-url') {
+    return {
+      reason: 'invalid-endpoint',
+      targetUrl,
+      endpointMode,
+      title: '后端地址无效',
+      message: targetUrl
+        ? `后端地址 ${targetUrl} 格式无效，请填写完整的 http:// 或 https:// 接口地址。`
+        : '后端服务地址为空，请前往服务端设置填写有效地址。',
+      error,
+    }
+  }
+
+  if (error.code === 'request-timeout') {
+    return {
+      reason: 'timeout',
+      targetUrl,
+      endpointMode,
+      title: '连接后端服务超时',
+      message: `连接后端 ${targetUrl} 超时，请检查网络或服务响应后重试。`,
+      error,
+    }
+  }
+
+  if (
+    error.code === 'not-authenticated' ||
+    (stage === 'hydrate' && error.code === 'access-denied')
+  ) {
+    if (input.missingToken) {
+      return {
+        reason: 'auth-expired',
+        targetUrl,
+        endpointMode,
+        title: '需要访问令牌',
+        message: `云端后端 ${targetUrl} 需要访问令牌（Bearer Token），请前往服务端设置填写。`,
+        error,
+      }
+    }
+    return {
+      reason: 'auth-expired',
+      targetUrl,
+      endpointMode,
+      title: '访问令牌已失效（401）',
+      message: `后端 ${targetUrl} 拒绝了当前访问令牌（401），请前往服务端设置更新令牌。`,
+      error,
+    }
+  }
+
+  if (error.code === 'invalid-response' || error.code === 'not-found') {
+    return {
+      reason: 'invalid-endpoint',
+      targetUrl,
+      endpointMode,
+      title: '非有效 Any Music 后端接口',
+      message: `地址 ${targetUrl} 未返回有效的 Any Music 服务响应，请检查接口地址是否正确。`,
+      error,
+    }
+  }
+
+  if (endpointMode === 'managed-local' || isLoopbackUrl(targetUrl)) {
+    return {
+      reason: 'local-backend-stopped',
+      targetUrl,
+      endpointMode,
+      title: '本机后端服务未启动',
+      message: `无法连接本机后端 ${targetUrl}，请确认本地后端服务已启动后重试。`,
+      error,
+    }
+  }
+
+  return {
+    reason: 'unreachable',
+    targetUrl,
+    endpointMode,
+    title: '后端接口不可达',
+    message: `无法连接后端接口 ${targetUrl}，请检查网络、服务状态或地址配置。`,
+    error,
   }
 }
 
@@ -141,7 +318,11 @@ async function discoverShiftedLocalBackend(options: {
 
 export interface BackendSessionStore {
   readonly serverUrl: Readonly<Ref<string>>
+  readonly endpointMode: Readonly<Ref<BackendEndpointMode>>
   readonly allowServerUrlEdit: boolean
+  readonly allowRememberTokenToggle: boolean
+  readonly rememberToken: Readonly<Ref<boolean>>
+  readonly hasSavedToken: Readonly<Ref<boolean>>
   readonly runtimeMode: Readonly<Ref<ServerRuntimeMode | undefined>>
   readonly status: Readonly<Ref<BackendConnectionStatus>>
   readonly isConnected: ComputedRef<boolean>
@@ -150,6 +331,7 @@ export interface BackendSessionStore {
   readonly pendingWrites: Readonly<Ref<number>>
   readonly syncErrorState: Readonly<Ref<AppErrorState | undefined>>
   readonly syncErrorMessage: ComputedRef<string>
+  readonly startupAlert: Readonly<Ref<BackendStartupAlert | undefined>>
   readonly isConflicted: Readonly<Ref<boolean>>
   readonly noticeMessage: Readonly<Ref<string>>
   readonly libraryRevision: Readonly<Ref<number | undefined>>
@@ -164,12 +346,14 @@ export interface BackendSessionStore {
   getApiClient(): ServiceApiClient | undefined
   getActiveStorage(): StableValueStorage
   getActivePlaylistCovers(): PlaylistCoverCache | undefined
-  connect(options?: { serverUrl?: string; token?: string }): Promise<boolean>
+  connect(options?: BackendConnectOptions): Promise<boolean>
+  setRememberToken(remember: boolean): void
   disconnect(): void
   reloadFromServer(): Promise<boolean>
   importLocalLibrary(): Promise<LibraryImportCounts | undefined>
   refreshLocalImportInspection(): void
   dismissSyncError(): void
+  dismissStartupAlert(): void
   dismissNotice(): void
   flushPendingWrites(): Promise<void>
   dispose(): void
@@ -179,17 +363,34 @@ export function createBackendSessionStore(
   options: BackendSessionStoreOptions,
 ): BackendSessionStore {
   const transport = options.transport ?? createFetchTransport()
+  const portSpan = Math.max(1, options.localPortFallbackSpan ?? DEFAULT_LOCAL_BACKEND_PORT_SPAN)
+  const allowRememberTokenToggle = options.allowRememberTokenToggle ?? false
   const savedConfig = options.configStorage?.read()
-  const serverUrl = shallowRef(savedConfig?.serverUrl?.trim() || options.defaultServerUrl)
+  const initialServerUrl = savedConfig?.serverUrl?.trim() || options.defaultServerUrl
+  const initialEndpointMode: BackendEndpointMode = savedConfig
+    ? (savedConfig.mode ?? inferBackendEndpointMode(initialServerUrl, portSpan))
+    : (options.defaultEndpointMode ?? inferBackendEndpointMode(initialServerUrl, portSpan))
+  const initialRememberToken = allowRememberTokenToggle
+    ? (savedConfig?.rememberToken ?? Boolean(savedConfig?.token))
+    : Boolean(options.persistToken)
+
+  const serverUrl = shallowRef(initialServerUrl)
+  const endpointMode = shallowRef<BackendEndpointMode>(initialEndpointMode)
+  const rememberToken = shallowRef(initialRememberToken)
   const runtimeMode = shallowRef<ServerRuntimeMode | undefined>(undefined)
   const status = shallowRef<BackendConnectionStatus>('disconnected')
   const importing = shallowRef(false)
   const pendingWrites = shallowRef(0)
   const syncErrorState = shallowRef<AppErrorState | undefined>(undefined)
+  const startupAlert = shallowRef<BackendStartupAlert | undefined>(undefined)
   const isConflicted = shallowRef(false)
   const noticeMessage = shallowRef('')
   const libraryRevision = shallowRef<number | undefined>(undefined)
   const profileDisplayName = shallowRef<string | undefined>(undefined)
+
+  function shouldPersistToken(): boolean {
+    return allowRememberTokenToggle ? rememberToken.value : Boolean(options.persistToken)
+  }
 
   function inspectLocal(): LocalLibraryImportInspection {
     if (!options.readImportableLocalLibrary) return { status: 'absent' }
@@ -207,7 +408,10 @@ export function createBackendSessionStore(
     return current
   })
 
-  let token: string | undefined = options.persistToken ? savedConfig?.token : undefined
+  let token: string | undefined = shouldPersistToken()
+    ? savedConfig?.token?.trim() || undefined
+    : undefined
+  const hasSavedToken = shallowRef(Boolean(token))
   let activeClient: ServiceApiClient | undefined
   let activeRequest: AbortController | undefined
   let bridge: ServerStorageBridge | undefined
@@ -233,6 +437,27 @@ export function createBackendSessionStore(
     if (status.value === 'error') return '后端服务连接异常'
     return '未连接后端服务'
   })
+
+  function writePersistedConfig(
+    targetUrl: string,
+    mode: BackendEndpointMode,
+    candidateToken: string | undefined,
+  ): void {
+    const savedToken = shouldPersistToken() && candidateToken ? candidateToken : undefined
+    hasSavedToken.value = Boolean(savedToken)
+    options.configStorage?.write({
+      serverUrl: targetUrl,
+      mode,
+      ...(allowRememberTokenToggle ? { rememberToken: rememberToken.value } : {}),
+      ...(savedToken ? { token: savedToken } : {}),
+    })
+  }
+
+  function setRememberToken(remember: boolean): void {
+    if (!allowRememberTokenToggle) return
+    rememberToken.value = remember
+    writePersistedConfig(serverUrl.value, endpointMode.value, token)
+  }
 
   function teardownBridge(): void {
     activeRequest?.abort()
@@ -300,21 +525,41 @@ export function createBackendSessionStore(
     profileDisplayName.value = undefined
     noticeMessage.value = ''
     syncErrorState.value = authError
+    startupAlert.value = authError
+      ? classifyBackendConnectionFailure({
+          error: authError,
+          targetUrl: serverUrl.value,
+          endpointMode: endpointMode.value,
+          stage: 'hydrate',
+        })
+      : undefined
     status.value = 'disconnected'
     activeStorage = createEphemeralMemoryStorage()
     options.onSessionChanged?.()
   }
 
-  async function connect(
-    connectOptions: { serverUrl?: string; token?: string } = {},
-  ): Promise<boolean> {
-    const targetUrl = (connectOptions.serverUrl ?? serverUrl.value).trim()
+  async function connect(connectOptions: BackendConnectOptions = {}): Promise<boolean> {
+    const previousUrl = serverUrl.value
+    const targetUrl = (connectOptions.serverUrl ?? previousUrl).trim()
+    const nextMode: BackendEndpointMode =
+      connectOptions.mode ??
+      (connectOptions.serverUrl !== undefined
+        ? inferBackendEndpointMode(targetUrl, portSpan)
+        : endpointMode.value)
+
     if (!targetUrl) {
-      syncErrorState.value = toAppErrorState(
+      const errorState = toAppErrorState(
         new Error('请输入后端服务地址。'),
         'invalid-input',
         '请输入后端服务地址。',
       )
+      syncErrorState.value = errorState
+      startupAlert.value = classifyBackendConnectionFailure({
+        error: errorState,
+        targetUrl,
+        endpointMode: nextMode,
+        stage: 'validate',
+      })
       return false
     }
     try {
@@ -323,28 +568,60 @@ export function createBackendSessionStore(
         throw new Error('后端地址必须为 http:// 或 https://。')
       }
     } catch {
-      syncErrorState.value = toAppErrorState(
+      const errorState = toAppErrorState(
         new Error('后端地址格式无效，请输入完整的 http:// 或 https:// 地址。'),
         'invalid-input',
         '后端地址格式无效，请输入完整的 http:// 或 https:// 地址。',
       )
+      syncErrorState.value = errorState
+      startupAlert.value = classifyBackendConnectionFailure({
+        error: errorState,
+        targetUrl,
+        endpointMode: nextMode,
+        stage: 'validate',
+      })
       return false
     }
+
+    const nextRememberToken =
+      allowRememberTokenToggle && connectOptions.rememberToken !== undefined
+        ? connectOptions.rememberToken
+        : rememberToken.value
+    const candidateToken =
+      connectOptions.token !== undefined
+        ? connectOptions.token.trim() || undefined
+        : connectOptions.serverUrl === undefined || urlsShareOrigin(targetUrl, previousUrl)
+          ? token
+          : undefined
+    const isExplicitConfig =
+      connectOptions.serverUrl !== undefined ||
+      connectOptions.mode !== undefined ||
+      connectOptions.rememberToken !== undefined ||
+      connectOptions.token !== undefined
 
     generation += 1
     const currentGen = generation
     teardownBridge()
     serverUrl.value = targetUrl
+    endpointMode.value = nextMode
+    rememberToken.value = nextRememberToken
+    token = candidateToken
+    if (isExplicitConfig) {
+      writePersistedConfig(targetUrl, nextMode, candidateToken)
+    }
+
     isConflicted.value = false
     syncErrorState.value = undefined
+    startupAlert.value = undefined
     noticeMessage.value = ''
     status.value = 'connecting'
 
     const controller = new AbortController()
     activeRequest = controller
+    let failureStage: 'health' | 'hydrate' = 'health'
+    let resolvedUrl = targetUrl
 
     try {
-      let resolvedUrl = targetUrl
       let health: HealthResponse
       try {
         health = await fetchHealth({
@@ -359,12 +636,9 @@ export function createBackendSessionStore(
           'network-error',
           '无法连接后端服务。',
         )
-        const portSpan = Math.max(
-          1,
-          options.localPortFallbackSpan ?? DEFAULT_LOCAL_BACKEND_PORT_SPAN,
-        )
         const loopback =
           options.autoDiscoverLocalPort &&
+          nextMode === 'managed-local' &&
           primaryErrorState.code !== 'operation-cancelled' &&
           !controller.signal.aborted
             ? parseLoopbackDefaultPortUrl(targetUrl, portSpan)
@@ -393,22 +667,30 @@ export function createBackendSessionStore(
       if (generation !== currentGen) return false
       runtimeMode.value = health.mode
 
-      const nextToken =
-        health.mode === 'remote-service' ? (connectOptions.token ?? token)?.trim() : undefined
+      const nextToken = health.mode === 'remote-service' ? candidateToken : undefined
       if (health.mode === 'remote-service' && !nextToken) {
         activeRequest = undefined
         status.value = 'disconnected'
-        syncErrorState.value = toAppErrorState(
+        const errorState = toAppErrorState(
           new Error('云端后端需要访问令牌（Bearer Token）。'),
           'not-authenticated',
           '云端后端需要访问令牌（Bearer Token）。',
         )
+        syncErrorState.value = errorState
+        startupAlert.value = classifyBackendConnectionFailure({
+          error: errorState,
+          targetUrl: resolvedUrl,
+          endpointMode: nextMode,
+          stage: 'auth',
+          missingToken: true,
+        })
         return false
       }
 
       const { client, nextBridge } = buildBridgeForGeneration(currentGen, resolvedUrl, nextToken)
       const nextCovers = createServerPlaylistCoverCache(client)
 
+      failureStage = 'hydrate'
       const snapshot = await nextBridge.hydrate(controller.signal)
       if (generation !== currentGen) {
         nextBridge.dispose()
@@ -429,10 +711,8 @@ export function createBackendSessionStore(
       if (generation !== currentGen) return false
 
       status.value = 'connected'
-      options.configStorage?.write({
-        serverUrl: resolvedUrl,
-        ...(options.persistToken && nextToken ? { token: nextToken } : {}),
-      })
+      startupAlert.value = undefined
+      writePersistedConfig(resolvedUrl, nextMode, nextToken)
       refreshLocalImportInspection()
       options.onSessionChanged?.()
       return true
@@ -445,6 +725,12 @@ export function createBackendSessionStore(
         return false
       }
       syncErrorState.value = errorState
+      startupAlert.value = classifyBackendConnectionFailure({
+        error: errorState,
+        targetUrl: resolvedUrl,
+        endpointMode: nextMode,
+        stage: failureStage,
+      })
       status.value =
         errorState.code === 'not-authenticated' || errorState.code === 'access-denied'
           ? 'disconnected'
@@ -454,7 +740,7 @@ export function createBackendSessionStore(
   }
 
   async function reloadFromServer(): Promise<boolean> {
-    const ok = await connect({ serverUrl: serverUrl.value, token })
+    const ok = await connect()
     if (ok) {
       noticeMessage.value = '已从后端服务重新加载最新数据。'
     }
@@ -526,7 +812,11 @@ export function createBackendSessionStore(
 
   return {
     serverUrl: readonly(serverUrl),
+    endpointMode: readonly(endpointMode),
     allowServerUrlEdit: options.allowServerUrlEdit ?? true,
+    allowRememberTokenToggle,
+    rememberToken: readonly(rememberToken),
+    hasSavedToken: readonly(hasSavedToken),
     runtimeMode: readonly(runtimeMode),
     status: readonly(status),
     isConnected,
@@ -535,6 +825,7 @@ export function createBackendSessionStore(
     pendingWrites: readonly(pendingWrites),
     syncErrorState: readonly(syncErrorState),
     syncErrorMessage,
+    startupAlert: readonly(startupAlert),
     isConflicted: readonly(isConflicted),
     noticeMessage: readonly(noticeMessage),
     libraryRevision: readonly(libraryRevision),
@@ -546,12 +837,16 @@ export function createBackendSessionStore(
     getActiveStorage: () => activeStorage,
     getActivePlaylistCovers: () => activePlaylistCovers,
     connect,
+    setRememberToken,
     disconnect: () => disconnectInternal(),
     reloadFromServer,
     importLocalLibrary,
     refreshLocalImportInspection,
     dismissSyncError() {
       syncErrorState.value = undefined
+    },
+    dismissStartupAlert() {
+      startupAlert.value = undefined
     },
     dismissNotice() {
       noticeMessage.value = ''
@@ -563,6 +858,7 @@ export function createBackendSessionStore(
       generation += 1
       teardownBridge()
       token = undefined
+      startupAlert.value = undefined
     },
   }
 }
