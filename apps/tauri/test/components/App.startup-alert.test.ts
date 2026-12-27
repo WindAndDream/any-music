@@ -177,4 +177,42 @@ describe('Tauri App backend startup failure alert', () => {
     )
     expect(nodes(root).some((node) => node.props.class === 'app-toast__message')).toBe(false)
   })
+
+  it('auto-dismisses connected backend sync error toasts (e.g. AM-1001) and pauses while hovered', async () => {
+    vi.useFakeTimers()
+    try {
+      state.isConnected!.value = true
+      state.startupAlert!.value = undefined
+      state.syncErrorMessage!.value = ''
+
+      const { root } = mount()
+      await nextTick()
+      expect(nodes(root).some((node) => node.props.class === 'app-toast__message')).toBe(false)
+
+      state.syncErrorMessage!.value = '曲目来源标识无效。（错误码：AM-1001）'
+      await nextTick()
+
+      const toast = nodes(root).find(
+        (node) =>
+          node.props.role === 'alert' &&
+          node.textContent.includes('曲目来源标识无效。（错误码：AM-1001）'),
+      )
+      expect(toast).toBeDefined()
+
+      vi.advanceTimersByTime(4000)
+      await nextTick()
+      ;(toast!.props.onMouseenter as () => void)()
+      vi.advanceTimersByTime(10_000)
+      await nextTick()
+      expect(root.textContent).toContain('曲目来源标识无效。（错误码：AM-1001）')
+
+      ;(toast!.props.onMouseleave as () => void)()
+      vi.advanceTimersByTime(1000)
+      await nextTick()
+      expect(root.textContent).not.toContain('曲目来源标识无效。（错误码：AM-1001）')
+      expect(nodes(root).some((node) => node.props.class === 'app-toast__message')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

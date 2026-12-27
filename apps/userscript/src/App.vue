@@ -13,6 +13,7 @@ import {
   BackendStartupAlertToast,
   backendAccountStatusText,
   useBackendAccountSettings,
+  useBackendSyncErrorToast,
 } from '@any-music/service-client/vue'
 import {
   AppToast,
@@ -29,6 +30,7 @@ const { session, autoOpenConnection = false } = defineProps<{
 
 const workbench = useTemplateRef('workbench')
 const infoToast = useToastNotice()
+const syncErrorToast = useBackendSyncErrorToast(session)
 const accountSettings = useBackendAccountSettings(session.accountRuntime)
 const switchPlatformId = shallowRef<BackendAccountPlatformId | null>(null)
 const switchBusy = shallowRef(false)
@@ -154,10 +156,6 @@ function handleChooseAccount(accountId: string, refreshSession: () => Promise<vo
   void refreshSession()
 }
 
-const activeSyncErrorMessage = computed(() =>
-  session.isConnected.value && !session.startupAlert.value ? session.syncErrorMessage.value : '',
-)
-
 async function handleRefreshSwitcher(refreshSession: () => Promise<void>): Promise<void> {
   if (switchBusy.value) return
   switchBusy.value = true
@@ -242,9 +240,13 @@ function handleOpenBackendSettings(
         @open-settings="handleOpenBackendSettings(openSettings)"
         @dismiss="session.dismissStartupAlert()"
       />
-      <AppToast :message="activeSyncErrorMessage" tone="error" />
       <AppToast
-        v-if="!session.startupAlert.value && !activeSyncErrorMessage"
+        :message="syncErrorToast.message.value"
+        tone="error"
+        @pause-change="syncErrorToast.setPaused"
+      />
+      <AppToast
+        v-if="!session.startupAlert.value && !syncErrorToast.message.value"
         :message="accountSettings.removeNotice.message.value"
         tone="error"
         @pause-change="accountSettings.removeNotice.setPaused"
@@ -252,7 +254,7 @@ function handleOpenBackendSettings(
       <AppToast
         v-if="
           !session.startupAlert.value &&
-          !activeSyncErrorMessage &&
+          !syncErrorToast.message.value &&
           !accountSettings.removeNotice.message.value
         "
         :message="infoToast.message.value"

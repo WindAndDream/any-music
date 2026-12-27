@@ -16,3 +16,4 @@ export {
   type BackendAccountSettingsController,
   type BackendLoginPhase,
 } from './platform/use-backend-account-settings'
+export { useBackendSyncErrorToast } from './platform/use-backend-sync-error-toast'

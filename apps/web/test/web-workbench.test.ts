@@ -331,4 +331,71 @@ describe('Web unified backend workbench', () => {
       expect(queryDeep(root, '.backend-startup-alert__card')).toBeNull()
     })
   })
+
+  it('auto-dismisses connected sync error toasts (e.g. AM-1001) after 5 seconds', async () => {
+    const baseTransport = createMockBackendTransport()
+    const syncFailTransport: ServiceTransport = {
+      async send(req): Promise<ServiceTransportResponse> {
+        if (req.method === 'PUT' && new URL(req.url).pathname.includes('/api/v1/namespaces/')) {
+          return {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({
+              error: {
+                code: 'invalid-input',
+                statusCode: 'AM-1001',
+                category: 'common',
+                message: '曲目来源标识无效。',
+                severity: 'warning',
+                isRetryable: false,
+              },
+            }),
+          }
+        }
+        return baseTransport.send(req)
+      },
+    }
+
+    const root = document.createElement('div')
+    document.body.append(root)
+
+    handle = await bootstrapWebWorkbench(root, {
+      baseUrl: 'http://127.0.0.1:8787/',
+      transport: syncFailTransport,
+    })
+
+    // Wait for initial Classic mount before activating fake timers.
+    await vi.waitFor(
+      () => {
+        expect(queryDeep(root, 'button[aria-label^="切换音乐平台"]')).not.toBeNull()
+      },
+      { timeout: 3_000 },
+    )
+
+    vi.useFakeTimers()
+    try {
+      handle.session.getActiveStorage().write('search-test', { query: 'invalid' })
+      await handle.session.flushPendingWrites()
+      await vi.advanceTimersByTimeAsync(0)
+
+      const toastMessage = queryDeep<HTMLElement>(root, '.app-toast__message')
+      expect(toastMessage?.textContent).toContain('曲目来源标识无效。（错误码：AM-1001）')
+
+      const toastContainer = toastMessage!.closest<HTMLElement>('.app-toast')!
+      await vi.advanceTimersByTimeAsync(4000)
+      toastContainer.dispatchEvent(new MouseEvent('mouseenter'))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(queryDeep<HTMLElement>(root, '.app-toast__message')?.textContent).toContain(
+        '曲目来源标识无效。（错误码：AM-1001）',
+      )
+
+      toastContainer.dispatchEvent(new MouseEvent('mouseleave'))
+      await vi.advanceTimersByTimeAsync(1000)
+      // Allow Vue <Transition name="am-toast"> leave frames / 240ms transition to finish removing the node.
+      await vi.advanceTimersByTimeAsync(300)
+      expect(queryDeep(root, '.app-toast__message')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

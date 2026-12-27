@@ -177,4 +177,108 @@ describe('Userscript App startup failure alert', () => {
     ).toBe(false)
     expect(collectNodes(root).some((node) => node.props.class === 'app-toast__message')).toBe(false)
   })
+
+  it('auto-dismisses connected sync error toasts (e.g. AM-1001) and pauses while hovered', async () => {
+    const transport: ServiceTransport = {
+      async send(req): Promise<ServiceTransportResponse> {
+        const { pathname } = new URL(req.url)
+        if (pathname.endsWith('/api/v1/health')) {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ status: 'ok', mode: 'local-service', schemaVersion: 4 }),
+          }
+        }
+        if (pathname.endsWith('/api/v1/library')) {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json', etag: '"lib-1"' },
+            text: JSON.stringify({
+              schemaVersion: 4,
+              revision: 1,
+              profile: { id: 'local', displayName: 'User' },
+              settings: { historyLimit: 500 },
+              tracks: [],
+              playlists: [],
+              history: [],
+              customTracks: [],
+            }),
+          }
+        }
+        if (pathname.endsWith('/api/v1/namespaces/workbench')) {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ namespace: 'workbench', entries: [] }),
+          }
+        }
+        if (pathname.endsWith('/api/v1/accounts')) {
+          return {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            text: JSON.stringify({ accounts: [] }),
+          }
+        }
+        return {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+          text: JSON.stringify({
+            error: {
+              code: 'invalid-input',
+              statusCode: 'AM-1001',
+              category: 'common',
+              message: '曲目来源标识无效。',
+              severity: 'warning',
+              isRetryable: false,
+            },
+          }),
+        }
+      },
+    }
+    const session = createBackendSessionStore({
+      defaultServerUrl: DEFAULT_LOCAL_BACKEND_URL,
+      autoDiscoverLocalPort: false,
+      transport,
+    })
+    cleanups.push(() => session.dispose())
+    expect(await session.connect()).toBe(true)
+
+    vi.useFakeTimers()
+    try {
+      const root = new TestNode('root')
+      workbench.overlayTarget = root
+      const app = renderer.createApp(App, { session })
+      app.mount(root)
+      cleanups.push(() => app.unmount())
+      await nextTick()
+
+      session.getActiveStorage().write('search-test', { query: 'invalid' })
+      await session.flushPendingWrites()
+      await nextTick()
+
+      const toast = collectNodes(root).find(
+        (node) =>
+          node.props.role === 'alert' &&
+          node.textContent.includes('曲目来源标识无效。（错误码：AM-1001）'),
+      )
+      expect(toast).toBeDefined()
+
+      vi.advanceTimersByTime(4000)
+      await nextTick()
+      ;(toast!.props.onMouseenter as () => void)()
+      vi.advanceTimersByTime(10_000)
+      await nextTick()
+      expect(root.textContent).toContain('曲目来源标识无效。（错误码：AM-1001）')
+
+      ;(toast!.props.onMouseleave as () => void)()
+      vi.advanceTimersByTime(1000)
+      await nextTick()
+      expect(root.textContent).not.toContain('曲目来源标识无效。（错误码：AM-1001）')
+      expect(collectNodes(root).some((node) => node.props.class === 'app-toast__message')).toBe(
+        false,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

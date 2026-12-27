@@ -9,6 +9,7 @@ import {
   BackendStartupAlertToast,
   backendAccountStatusText,
   useBackendAccountSettings,
+  useBackendSyncErrorToast,
 } from '@any-music/service-client/vue'
 import {
   AppToast,
@@ -45,11 +46,7 @@ const hasAccountTransport = nativeCapabilities.accountTransport === 'provided'
 const backendConnected = computed(() => Boolean(tauriBackendSession?.isConnected.value))
 const backendStartupAlert = computed(() => tauriBackendSession?.startupAlert?.value)
 const backendBusy = computed(() => Boolean(tauriBackendSession?.busy?.value))
-const backendSyncErrorMessage = computed(() =>
-  backendConnected.value && !backendStartupAlert.value
-    ? (tauriBackendSession?.syncErrorMessage?.value ?? '')
-    : '',
-)
+const backendSyncErrorToast = useBackendSyncErrorToast(tauriBackendSession)
 const directory = getBuiltInSourceDirectory(nativeCapabilities.form)
 const webviewSources = new Set<string>(
   directory.flatMap((source) =>
@@ -391,18 +388,22 @@ function handleDismissBackendAlert(): void {
           <AppToast :message="exitNotice.message.value" tone="info" />
           <AppToast
             v-if="!backendStartupAlert && !exitNotice.message.value"
-            :message="backendSyncErrorMessage"
+            :message="backendSyncErrorToast.message.value"
             tone="error"
+            @pause-change="backendSyncErrorToast.setPaused"
           />
           <AppToast
-            v-if="!backendStartupAlert"
+            v-if="!backendStartupAlert && !backendSyncErrorToast.message.value"
             :message="settings.removeNotice.message.value"
             tone="error"
             @pause-change="settings.removeNotice.setPaused"
           />
           <AppToast
             v-if="
-              backendAccountSettings && !backendStartupAlert && !settings.removeNotice.message.value
+              backendAccountSettings &&
+              !backendStartupAlert &&
+              !backendSyncErrorToast.message.value &&
+              !settings.removeNotice.message.value
             "
             :message="backendAccountSettings.removeNotice.message.value"
             tone="error"
