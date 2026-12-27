@@ -48,7 +48,7 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
 
 ### Phase 2 — In-process managed backend for Tauri desktop and mobile
 
-- [ ] **2.1 Embed `am-web-service` inside `apps/tauri/src-tauri`**:
+- [x] **2.1 Embed `am-web-service` inside `apps/tauri/src-tauri`**:
   - Add `am-web-service.workspace = true` to `apps/tauri/src-tauri/Cargo.toml` and verify `scripts/check-rust-workspace.mjs`, `cargo deny`, and MSRV (`1.90.0`).
   - Create a `local_backend` Rust module managing an in-process Axum server (`127.0.0.1`, port fallback `8787..=8806`), reusing `app_local_data_dir()` / shared local SQLite path, with graceful shutdown via `tokio::sync::oneshot` on manual stop and `tauri::RunEvent::Exit`.
 - [ ] **2.2 Expose IPC commands and mobile capability boundaries**:
@@ -94,4 +94,4 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Run portable archive scripts to start Web on dynamic port, stop backend cleanly, and test `/setup/userscript` in a browser with and without Tampermonkey installed.
   - Verify Android build connects to in-process local backend on loopback.
 
-Next: implement 2.1 to embed `am-web-service` inside `apps/tauri/src-tauri` with an in-process local backend manager.
+Next: implement 2.2 to expose `start_local_backend`, `stop_local_backend`, and `local_backend_status` IPC commands and update mobile permission/boundary checks.

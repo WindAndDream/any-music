@@ -9,8 +9,8 @@ runtimeScope: repository
 
 Open one entry. Its first section gives the goal, current state and next step. Use the [short step format](../../guides/documentation-workflow.md#start-and-resume-a-change) before editing code.
 
-| Change                                                                                                                                 | Next action                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| [Multi-platform backend auto-launch, portable packaging, and startup failure feedback](multi-platform-backend-launch-and-packaging.md) | Implement 2.1 (embed `am-web-service` in-process inside `apps/tauri/src-tauri`) |
+| Change                                                                                                                                 | Next action                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [Multi-platform backend auto-launch, portable packaging, and startup failure feedback](multi-platform-backend-launch-and-packaging.md) | Implement 2.2 (expose local backend IPC commands and mobile boundaries) |
 
 Implementation-ready work moves to [acceptance](../acceptance/README.md). Unselected enhancements and pending consumer families are in [future plans](../../plans/future/README.md).
