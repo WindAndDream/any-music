@@ -41,7 +41,7 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Persist explicit endpoint/mode intent (`managed-local` vs `custom` URL) in `BackendSessionStore` so a temporarily unreachable cloud endpoint is preserved across restarts instead of silently falling back to localhost.
   - Support optional `rememberToken` opt-in on Web in `BackendConnectionPanel.vue` and `apps/web/src/app/mount-workbench.ts`.
   - Classify startup failure reasons (unreachable / local backend stopped / auth expired 401 / invalid non-Any-Music endpoint / timeout) with the failing URL included in a structured `startupAlert` state.
-- [ ] **1.4 Wire unified top-of-screen invalid-endpoint alert across all runtimes**:
+- [x] **1.4 Wire unified top-of-screen invalid-endpoint alert across all runtimes**:
   - Add an actionable top-of-screen alert banner/toast (reusing `AppToast` styling tokens in `packages/ui` or `@any-music/service-client/vue`) with `Retry`, `Backend settings`, and `Dismiss` actions.
   - Mount it consistently in `apps/tauri/src/App.vue`, `apps/web/src/App.vue`, and `apps/userscript/src/App.vue`.
   - Add Vitest coverage in `packages/service-client`, `apps/web`, `apps/userscript`, and `apps/tauri`.
@@ -94,4 +94,4 @@ Ensure every packaged Any Music target can launch and connect to the unified Rus
   - Run portable archive scripts to start Web on dynamic port, stop backend cleanly, and test `/setup/userscript` in a browser with and without Tampermonkey installed.
   - Verify Android build connects to in-process local backend on loopback.
 
-Next: implement 1.4 to wire the unified top-of-screen startup failure alert across `apps/tauri`, `apps/web`, and `apps/userscript`.
+Next: implement 2.1 to embed `am-web-service` inside `apps/tauri/src-tauri` with an in-process local backend manager.
