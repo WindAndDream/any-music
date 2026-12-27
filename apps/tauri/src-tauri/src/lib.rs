@@ -8,6 +8,7 @@ mod accounts;
 mod browser;
 mod ipc;
 mod isolation;
+mod local_backend;
 mod media;
 mod model;
 mod network;
@@ -62,8 +63,10 @@ pub fn run() {
                 app.add_capability(plugins::executor::capability(slot))?;
             }
             app.manage(plugins::dev::DevSessions::default());
-            app.manage(plugins::PluginAuthority::new(
-                app.path().app_local_data_dir()?,
+            let app_local_data_dir = app.path().app_local_data_dir()?;
+            app.manage(plugins::PluginAuthority::new(app_local_data_dir.clone()));
+            app.manage(local_backend::LocalBackendManager::for_app_dir(
+                &app_local_data_dir,
             ));
             #[cfg(desktop)]
             {
@@ -135,6 +138,9 @@ pub fn run() {
                 let state = app.state::<state::RuntimeState>();
                 state.download_schedules.clear();
                 tauri::async_runtime::block_on(state.douyin_browsers.shutdown());
+                tauri::async_runtime::block_on(
+                    app.state::<local_backend::LocalBackendManager>().stop(),
+                );
                 let ids = state
                     .browsers
                     .lock()

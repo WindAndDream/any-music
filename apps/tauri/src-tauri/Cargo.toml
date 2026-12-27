@@ -34,6 +34,7 @@ am-plugin-runtime.workspace = true
 am-plugin-net.workspace = true
 am-plugin-package.workspace = true
 am-plugin-protocol.workspace = true
+am-web-service.workspace = true
 # Account pages are child WebViews of the product window (`unstable`), with per-account
 # WebKit proxies on macOS 14+ (`macos-proxy`).
 tauri = { version = "2.12.1", features = ["unstable", "macos-proxy"] }
