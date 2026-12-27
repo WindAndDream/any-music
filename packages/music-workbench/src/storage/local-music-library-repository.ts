@@ -272,11 +272,11 @@ function sanitizeTrackRecord(input: unknown): LibraryTrackRecord | undefined {
 export function sanitizeStoredTrack(input: unknown): Track | undefined {
   if (!isRecord(input) || !isRecord(input.source)) return undefined
   if (
-    typeof input.id !== 'string' ||
+    !isStableId(input.id) ||
     typeof input.title !== 'string' ||
     !Array.isArray(input.artists) ||
-    typeof input.source.pluginId !== 'string' ||
-    typeof input.source.resourceId !== 'string' ||
+    !isStableId(input.source.pluginId) ||
+    !isStableId(input.source.resourceId) ||
     (input.source.mediaKind !== 'audio' &&
       input.source.mediaKind !== 'video' &&
       input.source.mediaKind !== 'custom')

@@ -13,9 +13,12 @@ import type {
 const PLUGIN_ID = 'bilibili'
 
 // A listing reports the upload's duration. Media resolution obtains the selected part's duration.
-export function mapSearchVideo(video: BilibiliSearchVideo): Track {
+export function mapSearchVideo(video: BilibiliSearchVideo): Track | undefined {
+  // B 站视频搜索可能混入课堂课程等非 BV 视频条目，其 bvid 为空，不能生成无效曲目。
+  const bvid = normalizeBvid(video.bvid)
+  if (!bvid) return undefined
   return createVideoTrack({
-    bvid: video.bvid,
+    bvid,
     title: stripSearchMarkup(video.title),
     artistId: video.mid,
     artistName: video.author,
@@ -37,9 +40,11 @@ export function mapSearchVideo(video: BilibiliSearchVideo): Track {
   })
 }
 
-export function mapUpperVideo(video: BilibiliUpperVideo): Track {
+export function mapUpperVideo(video: BilibiliUpperVideo): Track | undefined {
+  const bvid = normalizeBvid(video.bvid)
+  if (!bvid) return undefined
   return createVideoTrack({
-    bvid: video.bvid,
+    bvid,
     title: video.title,
     artistId: video.mid,
     artistName: video.author,
@@ -58,9 +63,11 @@ export function mapUpperVideo(video: BilibiliUpperVideo): Track {
 export function mapSeasonArchive(
   archive: BilibiliSeasonArchive,
   owner: { mid: number; name: string },
-): Track {
+): Track | undefined {
+  const bvid = normalizeBvid(archive.bvid)
+  if (!bvid) return undefined
   return createVideoTrack({
-    bvid: archive.bvid,
+    bvid,
     title: archive.title,
     artistId: owner.mid,
     artistName: owner.name,
@@ -75,7 +82,7 @@ export function mapSeasonArchive(
 }
 
 export function mapFavoriteMedia(media: BilibiliFavoriteMedia): Track | undefined {
-  const bvid = media.bvid ?? media.bv_id
+  const bvid = normalizeBvid(media.bvid ?? media.bv_id)
   if (!bvid || !media.upper) return undefined
 
   return createVideoTrack({
@@ -96,7 +103,8 @@ export function mapFavoriteMedia(media: BilibiliFavoriteMedia): Track | undefine
   })
 }
 
-export function mapAudioSong(song: BilibiliAudioSong): Track {
+export function mapAudioSong(song: BilibiliAudioSong): Track | undefined {
+  if (!Number.isSafeInteger(song.id) || song.id <= 0) return undefined
   return {
     id: `${PLUGIN_ID}:audio:${song.id}`,
     title: song.title,
@@ -119,6 +127,10 @@ export function mapAudioSong(song: BilibiliAudioSong): Track {
 }
 
 export function mapVideoView(view: BilibiliVideoViewData, pageNumber = 1): Track {
+  const bvid = normalizeBvid(view.bvid)
+  if (!bvid) {
+    throw new MusicSourceError('invalid-response', 'B 站视频缺少有效的 BV 号。')
+  }
   if (!view.pages?.length) {
     throw new MusicSourceError('invalid-response', 'B 站视频缺少可播放分 P。')
   }
@@ -133,7 +145,7 @@ export function mapVideoView(view: BilibiliVideoViewData, pageNumber = 1): Track
     throw new MusicSourceError('invalid-response', 'B 站视频分 P 缺少有效的媒体 ID 或时长。')
   }
   return createVideoTrack({
-    bvid: view.bvid,
+    bvid,
     cid: page.cid,
     pageNumber,
     title: view.pages.length > 1 ? page.part?.trim() || view.title : view.title,
@@ -185,6 +197,12 @@ function createVideoTrack(input: VideoTrackInput): Track {
       pageUrl: `https://www.bilibili.com/video/${input.bvid}${isLaterPart ? `?p=${input.pageNumber}` : ''}`,
     },
   }
+}
+
+function normalizeBvid(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
 }
 
 function stripSearchMarkup(value: string): string {

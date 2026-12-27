@@ -226,4 +226,32 @@ describe('Bilibili listing media metadata', () => {
     const iterator = plugin.search({ query: '纯音乐' }).pages()[Symbol.asyncIterator]()
     await expect(iterator.next()).rejects.toMatchObject({ code: 'invalid-response' })
   })
+
+  it('skips non-video search items with empty bvid such as Bilibili paid courses', async () => {
+    const { plugin, request } = createPlugin(2)
+    const originalRequest = request.getMockImplementation()!
+    request.mockImplementation(async (input) => {
+      if (new URL(input.url).pathname !== '/x/web-interface/wbi/search/type') {
+        return originalRequest(input)
+      }
+      return response({
+        page: 1,
+        pagesize: 3,
+        numResults: 3,
+        result: [
+          { bvid: 'BV1valid0001', title: '有效歌曲', mid: 1, author: 'UP', duration: '03:20' },
+          { bvid: '', title: '付费课程条目', mid: 2, author: '课堂', duration: '' },
+          { bvid: '   ', title: '空白标识条目', mid: 3, author: 'UP', duration: '01:00' },
+        ],
+      })
+    })
+
+    const iterator = plugin.search({ query: '起风了' }).pages()[Symbol.asyncIterator]()
+    const page = await iterator.next()
+    expect(page.value.items).toHaveLength(1)
+    expect(page.value.items[0]).toMatchObject({
+      id: 'bilibili:video:BV1valid0001',
+      source: { pluginId: 'bilibili', mediaKind: 'video', resourceId: 'BV1valid0001' },
+    })
+  })
 })

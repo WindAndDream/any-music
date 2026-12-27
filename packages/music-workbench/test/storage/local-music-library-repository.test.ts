@@ -168,6 +168,16 @@ describe('sanitizeLocalMusicLibrarySnapshot', () => {
     })
     expect(oversized.settings.historyLimit).toBe(MAX_PLAYBACK_HISTORY_LIMIT)
   })
+
+  it('drops stored tracks with empty source resourceId so invalid backend IDs cannot persist', () => {
+    const validTrack = createTrackRecord('bilibili:video:BV1valid', '有效曲目', 'audio', 'BV1valid')
+    const emptyResourceTrack = createTrackRecord('bilibili:video:', '付费课程条目', 'audio', '')
+    const snapshot = sanitizeLocalMusicLibrarySnapshot({
+      ...createCurrentSnapshotBase(),
+      tracks: [validTrack, emptyResourceTrack],
+    })
+    expect(snapshot.tracks.map((record) => record.track.id)).toEqual(['bilibili:video:BV1valid'])
+  })
 })
 
 function createCurrentSnapshotBase() {

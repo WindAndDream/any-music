@@ -116,7 +116,9 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
           throw new MusicSourceError('invalid-response', 'B 站搜索响应缺少有效的结果列表。')
         }
         return {
-          items: (data.result ?? []).map(mapSearchVideo),
+          items: (data.result ?? [])
+            .map(mapSearchVideo)
+            .filter((track): track is Track => track !== undefined),
           pageNumber: resolvedPage,
           pageSize: resolvedPageSize,
           total,
@@ -301,7 +303,9 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
         const total = requireNonNegativeInt(data.page?.total, '合集曲目总数')
         const owner = { mid: data.meta.mid, name: data.meta.name || `UP ${data.meta.mid}` }
         return {
-          items: (data.archives ?? []).map((archive) => mapSeasonArchive(archive, owner)),
+          items: (data.archives ?? [])
+            .map((archive) => mapSeasonArchive(archive, owner))
+            .filter((track): track is Track => track !== undefined),
           pageNumber: resolvedPage,
           pageSize: resolvedPageSize,
           total,
@@ -327,7 +331,9 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
         const resolvedPageSize = requirePositiveInt(data.page?.ps, 'UP 投稿分页大小')
         const total = requireNonNegativeInt(data.page?.count, 'UP 投稿总数')
         return {
-          items: (data.list?.vlist ?? []).map(mapUpperVideo),
+          items: (data.list?.vlist ?? [])
+            .map(mapUpperVideo)
+            .filter((track): track is Track => track !== undefined),
           pageNumber: resolvedPage,
           pageSize: resolvedPageSize,
           total,
@@ -347,7 +353,9 @@ export class BilibiliMusicSourcePlugin implements MusicSourcePlugin {
         const resolvedPage = requirePositiveInt(data.curPage, 'UP 音频页码')
         const resolvedPageSize = requirePositiveInt(data.pageSize, 'UP 音频分页大小')
         const total = requireNonNegativeInt(data.totalSize, 'UP 音频总数')
-        const items = (data.data ?? []).map(mapAudioSong)
+        const items = (data.data ?? [])
+          .map(mapAudioSong)
+          .filter((track): track is Track => track !== undefined)
         return {
           items,
           pageNumber: resolvedPage,
