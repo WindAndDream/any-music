@@ -236,4 +236,99 @@ describe('Web unified backend workbench', () => {
       token: 'remembered-web-token',
     })
   })
+
+  it('shows actionable top startup alert on failure with retry, settings, and clean dismiss', async () => {
+    const storage = createWebConfigStorage()
+    storage.write({
+      serverUrl: 'https://cloud.example.com',
+      mode: 'custom',
+    })
+
+    let failHealth = true
+    const mockBackend = createMockBackendTransport()
+    const flakyTransport: ServiceTransport = {
+      async send(req): Promise<ServiceTransportResponse> {
+        if (failHealth) {
+          throw new AppError('network-error', 'Failed to fetch')
+        }
+        return mockBackend.send(req)
+      },
+    }
+
+    const root = document.createElement('div')
+    document.body.append(root)
+
+    handle = await bootstrapWebWorkbench(root, {
+      baseUrl: 'http://127.0.0.1:8787/',
+      transport: flakyTransport,
+      configStorage: storage,
+    })
+
+    const alertCard = await vi.waitFor(
+      () => {
+        const el = queryDeep<HTMLElement>(root, '.backend-startup-alert__card')
+        expect(el).not.toBeNull()
+        return el!
+      },
+      { timeout: 3_000 },
+    )
+    expect(alertCard.dataset.reason).toBe('unreachable')
+    expect(alertCard.textContent).toContain('后端接口不可达')
+    expect(alertCard.textContent).toContain('https://cloud.example.com')
+    // No duplicate AppToast for the same startup failure.
+    expect(queryDeep(root, '.app-toast__message')).toBeNull()
+
+    // Protected ShadowRoot carries the host styles for the alert component.
+    const alertShadow = alertCard.getRootNode()
+    expect(alertShadow).toBeInstanceOf(ShadowRoot)
+    expect((alertShadow as ShadowRoot).querySelector('style')).not.toBeNull()
+
+    // Dismissing the startup alert leaves no leftover error AppToast.
+    const dismissButton = [...alertCard.querySelectorAll<HTMLButtonElement>('button')].find(
+      (btn) => btn.textContent?.trim() === '关闭',
+    )
+    expect(dismissButton).toBeDefined()
+    dismissButton!.click()
+    await vi.waitFor(() => {
+      expect(handle!.session.startupAlert.value).toBeUndefined()
+      expect(queryDeep(root, '.backend-startup-alert__card')).toBeNull()
+      expect(queryDeep(root, '.app-toast__message')).toBeNull()
+    })
+
+    // Trigger failure again, then verify "修改接口" opens backend settings and dismisses the top alert.
+    await handle.session.connect()
+    const secondCard = await vi.waitFor(() => {
+      const el = queryDeep<HTMLElement>(root, '.backend-startup-alert__card')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const settingsButton = [...secondCard.querySelectorAll<HTMLButtonElement>('button')].find(
+      (btn) => btn.textContent?.trim() === '修改接口',
+    )
+    expect(settingsButton).toBeDefined()
+    settingsButton!.click()
+    await vi.waitFor(() => {
+      expect(handle!.session.startupAlert.value).toBeUndefined()
+      expect(queryDeep(root, '.backend-connection')).not.toBeNull()
+    })
+
+    // Trigger failure again, recover backend, and verify "重试" connects and clears the alert.
+    await handle.session.connect()
+    const thirdCard = await vi.waitFor(() => {
+      const el = queryDeep<HTMLElement>(root, '.backend-startup-alert__card')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    failHealth = false
+    const retryButton = [...thirdCard.querySelectorAll<HTMLButtonElement>('button')].find(
+      (btn) => btn.textContent?.trim() === '重试',
+    )
+    expect(retryButton).toBeDefined()
+    retryButton!.click()
+    await vi.waitFor(() => {
+      expect(handle!.session.isConnected.value).toBe(true)
+      expect(handle!.session.startupAlert.value).toBeUndefined()
+      expect(queryDeep(root, '.backend-startup-alert__card')).toBeNull()
+    })
+  })
 })

@@ -6,10 +6,16 @@ import {
   BackendAccountSettingsPanel,
   BackendAccountSwitchDialog,
   BackendConnectionPanel,
+  BackendStartupAlertToast,
   backendAccountStatusText,
   useBackendAccountSettings,
 } from '@any-music/service-client/vue'
-import { AppToast, provideBackNavigation, provideTrackAccountName } from '@any-music/ui'
+import {
+  AppToast,
+  provideBackNavigation,
+  provideTrackAccountName,
+  type SettingsSectionId,
+} from '@any-music/ui'
 import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 import AccountPageDialog from './components/accounts/AccountPageDialog.vue'
@@ -37,6 +43,13 @@ const backNavigation =
 const exitNotice = useAndroidBackNavigation(backNavigation)
 const hasAccountTransport = nativeCapabilities.accountTransport === 'provided'
 const backendConnected = computed(() => Boolean(tauriBackendSession?.isConnected.value))
+const backendStartupAlert = computed(() => tauriBackendSession?.startupAlert?.value)
+const backendBusy = computed(() => Boolean(tauriBackendSession?.busy?.value))
+const backendSyncErrorMessage = computed(() =>
+  backendConnected.value && !backendStartupAlert.value
+    ? (tauriBackendSession?.syncErrorMessage?.value ?? '')
+    : '',
+)
 const directory = getBuiltInSourceDirectory(nativeCapabilities.form)
 const webviewSources = new Set<string>(
   directory.flatMap((source) =>
@@ -232,6 +245,18 @@ async function handleRefreshBackendSwitcher(refreshSession: () => Promise<void>)
     backendSwitchBusy.value = false
   }
 }
+function handleRetryBackend(): void {
+  void tauriBackendSession?.connect?.()
+}
+function handleOpenBackendSettings(
+  openSettings: (section?: SettingsSectionId | null) => void,
+): void {
+  tauriBackendSession?.dismissStartupAlert?.()
+  openSettings('proxy')
+}
+function handleDismissBackendAlert(): void {
+  tauriBackendSession?.dismissStartupAlert?.()
+}
 </script>
 <template>
   <div class="native-app am-root">
@@ -355,14 +380,30 @@ async function handleRefreshBackendSwitcher(refreshSession: () => Promise<void>)
               }
             "
           />
+          <BackendStartupAlertToast
+            v-if="tauriBackendSession"
+            :alert="backendStartupAlert"
+            :busy="backendBusy"
+            @retry="handleRetryBackend"
+            @open-settings="handleOpenBackendSettings(openSettings)"
+            @dismiss="handleDismissBackendAlert"
+          />
           <AppToast :message="exitNotice.message.value" tone="info" />
           <AppToast
+            v-if="!backendStartupAlert && !exitNotice.message.value"
+            :message="backendSyncErrorMessage"
+            tone="error"
+          />
+          <AppToast
+            v-if="!backendStartupAlert"
             :message="settings.removeNotice.message.value"
             tone="error"
             @pause-change="settings.removeNotice.setPaused"
           />
           <AppToast
-            v-if="backendAccountSettings && !settings.removeNotice.message.value"
+            v-if="
+              backendAccountSettings && !backendStartupAlert && !settings.removeNotice.message.value
+            "
             :message="backendAccountSettings.removeNotice.message.value"
             tone="error"
             @pause-change="backendAccountSettings.removeNotice.setPaused"

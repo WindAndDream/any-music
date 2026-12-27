@@ -2,6 +2,7 @@ export { default as BackendAccountSettingsOverlay } from './components/BackendAc
 export { default as BackendAccountSettingsPanel } from './components/BackendAccountSettingsPanel.vue'
 export { default as BackendAccountSwitchDialog } from './components/BackendAccountSwitchDialog.vue'
 export { default as BackendConnectionPanel } from './components/BackendConnectionPanel.vue'
+export { default as BackendStartupAlertToast } from './components/BackendStartupAlertToast.vue'
 export {
   backendAccountNameError,
   backendAccountStatusText,

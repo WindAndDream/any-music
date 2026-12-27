@@ -10,10 +10,16 @@ import {
   BackendAccountSettingsPanel,
   BackendAccountSwitchDialog,
   BackendConnectionPanel,
+  BackendStartupAlertToast,
   backendAccountStatusText,
   useBackendAccountSettings,
 } from '@any-music/service-client/vue'
-import { AppToast, provideTrackAccountName, useToastNotice } from '@any-music/ui'
+import {
+  AppToast,
+  provideTrackAccountName,
+  useToastNotice,
+  type SettingsSectionId,
+} from '@any-music/ui'
 import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 const { session, autoOpenConnection = false } = defineProps<{
@@ -148,6 +154,10 @@ function handleChooseAccount(accountId: string, refreshSession: () => Promise<vo
   void refreshSession()
 }
 
+const activeSyncErrorMessage = computed(() =>
+  session.isConnected.value && !session.startupAlert.value ? session.syncErrorMessage.value : '',
+)
+
 async function handleRefreshSwitcher(refreshSession: () => Promise<void>): Promise<void> {
   if (switchBusy.value) return
   switchBusy.value = true
@@ -160,6 +170,17 @@ async function handleRefreshSwitcher(refreshSession: () => Promise<void>): Promi
   } finally {
     switchBusy.value = false
   }
+}
+
+function handleRetryBackend(): void {
+  void session.connect()
+}
+
+function handleOpenBackendSettings(
+  openSettings: (section?: SettingsSectionId | null) => void,
+): void {
+  session.dismissStartupAlert()
+  openSettings('proxy')
 }
 </script>
 
@@ -212,15 +233,26 @@ async function handleRefreshSwitcher(refreshSession: () => Promise<void>): Promi
           }
         "
       />
-      <AppToast :message="session.syncErrorMessage.value" tone="error" />
+      <BackendStartupAlertToast
+        :alert="session.startupAlert.value"
+        :busy="session.busy.value"
+        @retry="handleRetryBackend"
+        @open-settings="handleOpenBackendSettings(openSettings)"
+        @dismiss="session.dismissStartupAlert()"
+      />
+      <AppToast :message="activeSyncErrorMessage" tone="error" />
       <AppToast
-        v-if="!session.syncErrorMessage.value"
+        v-if="!session.startupAlert.value && !activeSyncErrorMessage"
         :message="accountSettings.removeNotice.message.value"
         tone="error"
         @pause-change="accountSettings.removeNotice.setPaused"
       />
       <AppToast
-        v-if="!session.syncErrorMessage.value && !accountSettings.removeNotice.message.value"
+        v-if="
+          !session.startupAlert.value &&
+          !activeSyncErrorMessage &&
+          !accountSettings.removeNotice.message.value
+        "
         :message="infoToast.message.value"
         tone="info"
         @pause-change="infoToast.setPaused"
